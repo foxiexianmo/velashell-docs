@@ -67,6 +67,15 @@ Terminal ANSI palette: `term-red/green/yellow/blue/magenta/cyan/white` = `#FF6B6
 
 ---
 
+### 1.4 Dialog button order
+
+- In **Settings → General → Behavior**, select **Use macOS button order** to move Cancel or Deny to the start of an action group. The Windows default places OK, Save or Next to the left of Cancel. The examples below use the default order.
+- The settings footer previews the draft immediately. Save applies the preference to the host and bundled AI plugin. Cancel, Esc or closing Settings preserves the last saved order. Single buttons and native file pickers keep their layouts.
+- At startup the host reads `General.UseMacOSButtonOrder`. Saving updates the `VelaUseMacOSButtonOrder` Boolean resource. `IThemeService.NotifyResourcesChanged()` refreshes the resource snapshot for isolated plugins. The plugin SDK version stays the same.
+- Tab follows the displayed order. Other choices keep their relative order. Default keys, initial focus, Escape handling and choice results stay the same. Signing prompts still default to Deny and elevation prompts to Cancel.
+
+---
+
 ## 2. Main Window Structure Overview
 
 The main window is 1440×900 and can be freely resized. **〔2026-07 final, user decision〕The window uses a custom borderless frame**: `WindowDecorations="None"` (Avalonia 12.x `BorderOnly`/`ExtendClientArea` managed decorations intercept title bar input on Win32, preventing button clicks and window dragging; this was abandoned in testing). It uses custom drawing + the native `BeginMoveDrag` movement loop + a WndProc hook for Windows 11 snap support. **〔Since 2026-09〕macOS is the exception**: the main window uses the system frame and the native traffic lights (close / minimize / full screen, on the left of the title bar); the self-drawn minimize/maximize/close buttons are hidden and the logo makes room for the traffic lights (not in full screen), and the title bar takes the system title bar height (28pt today — the traffic lights cannot be moved, so the title bar aligns to them instead). Windows and Linux are unchanged. How each platform's frame works, and why, is in [`architecture.md`](architecture.md) §5 "Window shell". The first row is a 28px custom title bar (`TitleBarView`: left = product logo + name; right = global feature button group `GQQwj` + minimize/maximize/close buttons). **The text menu has been removed entirely** (its functions duplicate the command palette). From top to bottom, the client area is: **custom title bar → (resource sidebar ‖ main workspace ‖ optional dedicated AI region) → status bar**. The resource sidebar can move to either side of the main workspace; the AI region always stays at the far right of the window. The diagram below shows the layout with AI hidden.
@@ -1503,10 +1512,10 @@ Since 2026-09-30 the dialog is a “protocol rail on the left + paged form on th
         known hosts (fingerprint)" when it does not match, or "Cannot be verified — the remote side did not prove which
         host it is signing in to", **the last two in the warning color**. If the known hosts cannot be read, the names are
         simply missing and the dialog still opens.
-      - Three buttons: **Deny** (outline) / **Allow for this session** (outline; until the session closes, this key is
+      - The three buttons are **Allow once** (accent pill) / **Allow for this session** (outline; until the session closes, this key is
         not asked about again **for the same purpose** — the same user signing in to the same destination, or a data
         signature in the same namespace; approving a `git pull` to github does not approve using the key to sign in
-        elsewhere) / **Allow once** (accent pill).
+        elsewhere) / **Deny** (outline).
       - **Deny is both the default and the cancel button, and has focus when the dialog opens**: the dialog can pop up
         while the user is typing in the terminal, so a stray Enter or Esc can only land on Deny; no "allow" button is
         ever the default.
@@ -1707,7 +1716,7 @@ Since 2026-09-30 the dialog is a “protocol rail on the left + paged form on th
   - **Stage 1 (pick a type)**: the right column hides the page-tab strip and the form and shows the heading "Choose a connection type"
     plus wrapping type cards (name from the choice `Label`; icon from the variant `Icon`, falling back to the descriptor `Icon`, then
     to the generic plugin icon). The default value is preselected. The destination preview in the footer's left is hidden (there is no
-    endpoint yet); on the right `Cancel` (outline) / `Next` (accent pill, `IsDefault`).
+    endpoint yet); on the right `Next` (accent pill, `IsDefault`) / `Cancel` (outline).
   - **Interaction**: a single click only selects, without leaving; a double click selects and goes "Next"; `Enter` = "Next" (the dialog's
     default button); cards are buttons, `Tab` order = candidate order; with a card focused, `Enter` selects it and goes "Next" (same as a double
     click) and `Space` only selects. On entering stage 1 the focus lands on the selected card, so `Enter` can go straight on. `Cancel` closes the dialog.
@@ -1728,7 +1737,7 @@ Since 2026-09-30 the dialog is a “protocol rail on the left + paged form on th
 
   | Stage | Page tabs / form | Card panel | "Type" header | Footer left | Footer right |
   | --- | --- | --- | --- | --- | --- |
-  | Pick type (new) | hidden | shown | — | hidden | `Cancel` `Next`* |
+  | Pick type (new) | hidden | shown | — | hidden | `Next`* `Cancel` |
   | Form (new) | shown | hidden | shown (no "Change") | destination preview | `Back` `Test` `Save` `Connect` |
   | Form (edit) | shown | hidden | shown + "Change" | destination preview | `Test` `Save` `Connect` |
   | Workspace without variants | shown | — | — | destination preview | `Test` `Save` `Connect` (as before) |
@@ -1744,7 +1753,7 @@ Since 2026-09-30 the dialog is a “protocol rail on the left + paged form on th
 ### 13.2 Password Verification Dialog (Two Steps)
 
 - **Optional password**: the username remains required. Password authentication allows `Login` with an untouched or cleared password field and submits an empty password; the server decides whether to accept it. This applies to SSH / SFTP, FTP, and plugin protocols using this dialog. Required key and certificate material checks are unchanged.
-- **Step 1 (`oNZIM`, window 520 DIP)**: username input, target and known-host fingerprint; `Cancel` / `Next`.
+- **Step 1 (`oNZIM`, window 520 DIP)**: username input, target and known-host fingerprint; `Next` / `Cancel`.
 - **Step 2 (`twD13`)**: full-width Password / Certificate / Key / Tailscale SSH segments and their material; `Previous` / `Login`. UI indexes are explicitly mapped to the enum. Tailscale requires only a username and never requests secrets, remembers a password or updates a shared credential. The Certificate segment enables `Login` only once both the certificate and the private key are filled in, and picking a certificate fills in the key by `-cert.pub` the same way (§13.1, “Authentication method “Certificate””). FTP and plugin protocols accept only a password, so the segments are hidden and the step shows the password field directly (the other segments mean nothing to them; picking one would only change this attempt's method and clear the password, so an empty password would be sent). OTP and host-key decisions are separate interactions.
 - **What is saved after connecting** (since 2026-10-31): for connections that showed the login dialog — SSH (a terminal tab's first connect, tunnels, file tabs) as well as FTP / FTPS, plugin protocol file tabs and workspaces — once authentication succeeds only the fields the dialog can change — user name, authentication method, remember password, password, private key path, key passphrase, certificate path — are written onto the stored profile; every other field keeps the stored value. The password is saved only when “Remember password” is ticked and the global switch in General is on; temporary profiles that are not in the database are not saved. The audit log records the source as the login prompt. Before this, the copy the dialog returned was saved back whole after connecting, together with the other, possibly outdated fields it had inherited from the session tree cache. The FTP, plugin protocol and workspace dialogs accept only a password, so all they hand back is the user name, password and “Remember password”; the key and certificate fields stay as they were, and other fields a plugin declares are not part of the dialog and are not written. Before this, those three paths never saved anything: ticking “Remember password” still meant being asked again next time (it was only saved incidentally when a certificate trust prompt happened to come up and the whole copy was written back).
 - **One-time code dialog (keyboard-interactive, since 2026-09-29, `KeyboardInteractivePromptDialog`)**: shown when a
@@ -1889,7 +1898,7 @@ Release-note publishing contract: release tags accept only `v?major.minor.patch`
 
 “Export diagnostics…” on the About page (since 2026-10-19) packs a zip saved wherever the user chooses in the Save dialog. **Nothing is uploaded and no network request is made.**
 
-- **Choose what goes in first** (since 2026-10-25): the button first opens an “Export diagnostics” selection dialog (460 wide, a 28px title bar with the `file-down` icon, a 52px button bar “Cancel / Export…”). A line at the top states what is **always included**:
+- **Choose what goes in first** (since 2026-10-25): the button first opens an “Export diagnostics” selection dialog (460 wide, a 28px title bar with the `file-down` icon, a 52px button bar “Export… / Cancel”). A line at the top states what is **always included**:
   the diagnostic logs `velashell-*.log`, crash reports `crash-*.txt`, a version and platform summary, and the plugin list (id / version / state / host mode of every discovered plugin). Below it are the optional items **that actually have files**, one checkbox each,
   followed by “N file(s) · size” and a line saying what it carries: transfer records (looked up in the directory set under “File Transfer → Log directory”, so a relocated one is found too), daily external-editing logs `remote-edit-yyyyMMdd.log`, daily `vcxsrv-yyyyMMdd.log`,
   and one item per plugin (the existing files matching `logs/plugins/<id>-yyyyMMdd.log`). **Nothing is ticked by default**; with no optional item it shows “There are no other logs to include.”; exporting with nothing ticked works. Cancel exports nothing; OK opens the Save dialog.
@@ -2136,7 +2145,7 @@ changes are written with the window's "Save settings" and apply to open tabs rig
   why validation failed (error color) | four 24px icon buttons: move up / move down / edit / delete. A rule failing validation is not deleted; it just does not take effect.
 - **Editor** (works on a copy): name, pattern (monospace, at most 512 characters) + “Case sensitive” + a note (linear-time engine, no backreferences or lookarounds), action drop-down (Highlight / Auto-answer), scope drop-down (Global / Group / Connection) + target drop-down;
   for highlights: text color, background (“No change” + the current scheme's 16 colors with swatches), bold — at least one; for auto-answer: text to send (monospace, one line of visible text, at most 128 characters), then press Enter (on by default), cooldown (seconds, 1–3600, default 2),
-  at most per minute (1–30, default 6), also forward to sync channels (off by default), each with a note; a validation error line (error color); “Cancel” and “Done” (disabled while invalid). On the window's “Save”, a valid draft in the editor is written back as well and an invalid one is dropped.
+  at most per minute (1–30, default 6), also forward to sync channels (off by default), each with a note; a validation error line (error color); “Done” (disabled while invalid) and “Cancel”. On the window's “Save”, a valid draft in the editor is written back as well and an invalid one is dropped.
 - **Test**: a note, a multi-line monospace box (at most 200 high), “{1} of {0} lines matched” / “No matches”; each result line = line number + the line cut at its matches (matches underlined and drawn with the rule's text color / background / bold) + an answer note “Auto-answer "X" → sends yes [Enter]”.
   With the editor open only that rule is tested, otherwise all enabled rules; at most 500 lines. In a real terminal auto-answer acts only on the line the cursor is waiting on (§5.2.3).
 - **Validation messages** (per kind, five languages): enter a pattern / at most 512 characters / not a valid pattern (near character N) / backreferences, lookarounds, atomic groups and conditionals are not supported / choose the group or connection /
