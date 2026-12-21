@@ -909,7 +909,11 @@ At the user's request, this feature branch increments the development version to
 
 ### 2026-12-07 File-browser directory action and development version
 
-“Change terminal to current directory”, immediately to the right of Upload, is a one-shot action with no new setting or persisted field; it does not change Follow terminal directory. Ordinary SSH sessions need no shell integration. Clicking directly sends `cd` and one Enter to the pane's existing terminal and should be used at the shell prompt. Full-screen programs and pending or unknown local input block sending; existing prompt markers still identify known busy states. At the user's request, the development version advances from 0.0.2-dev to 0.0.3-dev, with AssemblyVersion/FileVersion 0.0.3. The Debug compatibility version and official tag-injected version rules remain in effect; this delivery commits and pushes the development version.
+“Change terminal to current directory”, now immediately to the right of Copy Current Folder Path, is a one-shot action with no new setting or persisted field; it does not change Follow terminal directory. Ordinary SSH sessions need no shell integration. Clicking directly sends `cd` and one Enter to the pane's existing terminal and should be used at the shell prompt. Full-screen programs and pending or unknown local input block sending; existing prompt markers still identify known busy states. At the user's request, the development version advances from 0.0.2-dev to 0.0.3-dev, with AssemblyVersion/FileVersion 0.0.3. The Debug compatibility version and official tag-injected version rules remain in effect; this delivery commits and pushes the development version.
+
+### 2026-12-21 Running a program and editor refresh controls
+
+Run program uses the file pane’s SSH terminal and shares the directory button’s input checks. `sudo` starts off, applies only to the selected regular executable file, and clears on a change or loss of selection. It has no connection or global setting. The editor status bar layout changes keep both toggles and the interval local to the window.
 
 ### 2026-12-08 Copy-directory memory and development version
 
