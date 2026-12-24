@@ -404,7 +404,7 @@ in [settings-audit.md](settings-audit.md), eleventh batch; what users run into a
 
 Tool headers use a 23px title row, a dotted grip, menu, pin and close buttons. A 2px accent line identifies the active group. Colors, font and size follow the current UI settings. Drag a title to any edge guide or into a tab group. Double-click to float or dock. Use the pin to toggle auto-hide and drag dividers to resize.
 
-The layout saves locally as described in [host architecture](architecture.md). **Window → Reset Default Layout** saves the default arrangement immediately and retains terminal documents and running tasks. Named template commands, import/export, cloud sync and startup split restore have been removed. Ordinary session restore reconnects saved sessions individually.
+The layout saves locally as described in [host architecture](architecture.md). **Window → Save Current Layout** uses the existing `layout.save` command to write the current arrangement immediately. Later changes still save automatically. **Window → Reset Default Layout** saves the default arrangement immediately and retains terminal documents and running tasks. Named template commands, import/export, cloud sync and startup split restore have been removed. Ordinary session restore reconnects saved sessions individually.
 
 ## 5. Main Terminal Area (`bg-terminal`)
 
