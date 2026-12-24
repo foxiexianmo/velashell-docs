@@ -246,9 +246,9 @@ historical `VELASHELL_ZMODEM_TRACE=1` still works) to dump protocol frames.
 
 ## 5. Docking and the window shell
 
-### VelaDock (zero third-party dependencies)
+### Documents and tool windows
 
-It replaced `Dock.Avalonia`; the plan is in [dock-replacement-plan.md](dock-replacement-plan.md).
+VelaDock hosts documents inside a single fixed document area. The outer `ToolWorkspace` uses Dock.Avalonia, Dock.Model.Mvvm and the Fluent theme. Moving or resetting tools reuses the same `DockWorkspaceControl` and its sessions. See [docking design history](dock-replacement-plan.md).
 
 | Layer | Contents |
 | --- | --- |
@@ -456,7 +456,7 @@ guarding each one separately is bound to miss one.
 > in-memory plaintext is in use by the live connection, and encrypting in place turns it into
 > ciphertext. The symptom is "reconnecting suddenly fails authentication".
 
-**Device-local state** (sidebar section collapse, remembered heights) lives in `app_config/state`
+Legacy sidebar dimensions and collapse preferences remain in `app_config/state`. The workspace now restores from the local tool layout.
 and is **excluded from Gist sync**.
 
 Quick commands load through `IQuickCommandRepository`, which owns v1 SonnetDB and legacy JSON
@@ -472,10 +472,7 @@ Each `QuickCommand.ExecuteAfterSend` (`bool`, default `false`, joesdu/VelaShell#
 These are added fields in the Gist snapshot and the schema stays v2: older clients may ignore them and drop them when saving or pushing again (only preferences are lost, not command bodies; a missing `ExecuteAfterSend` falls back to `false`).
 The field only controls sending one extra Enter, encoded for the terminal's mode, after the sidebar has sent the body: once per target tab, without forwarding it again through sync channels. Variable and multiline confirmation still come first; accepting completion still only inserts text. Turning the switch off does not remove the risk of embedded newlines executing lines without bracketed paste; see [Interaction and UI specs §14.4](interaction-and-ui-specs.md).
 
-Layout templates (synced through the Gist since 2026-10-25) take a different route: they are read and written through `Core/Layouts/LayoutTemplateStore` (a DI singleton shared by the UI and the sync service, with read-modify-write under one lock) in `layout_templates` / `layout_template_tombstones`,
-and neither the UI nor the sync service touches those collections directly. The Gist holds a separate `velashell-layouts.json` with its own `schemaVersion`, merged per template id with tombstones kept for 180 days; the merge rules are in `LayoutTemplateMerge` (a pure function).
-They do not "just add fields" like quick commands because an older client pushing the whole payload back would wipe a new section together with its tombstones, while a separate file is out of its reach. Templates, nodes and tabs carry `JsonExtensionData`, so fields added by newer versions round-trip unchanged;
-local changes raise `Changed` (automatic sync debounces a push on it), and writes from sync raise `SyncApplied` (the manage window reloads on the UI thread without triggering another push).
+`ToolWorkspace` writes the local SonnetDB entry `windowLayout/toolWorkspace.v1` via `IAppDataStore`. Writes coalesce for 450 ms and flush on reset and exit. The entry contains tool kinds, groups, proportions, selection, auto-hide edges and floating bounds. Session tools restore their positions on demand. Hostnames, commands and credentials stay out of this entry. Ordinary session restore runs separately. The client leaves legacy template collections and the Gist file `velashell-layouts.json` untouched.
 
 ### ⚠️ SonnetDB dialect traps
 
@@ -669,7 +666,7 @@ terminal output) and transfer records are feature data, not diagnostic logs.
 | Document | Contents |
 | --- | --- |
 | [architecture-design.md](architecture-design.md) | Engineering refactor blueprint (why the layering looks like this) |
-| [dock-replacement-plan.md](dock-replacement-plan.md) | Replacing Dock.Avalonia with VelaDock, and the integration analysis |
+| [Docking design history](dock-replacement-plan.md) | VelaDock documents and Dock.Avalonia tools |
 | [interaction-and-ui-specs.md](interaction-and-ui-specs.md) | Interaction logic and design tokens |
 | [settings-audit.md](settings-audit.md) | Settings audit ledger |
 | [tunnel-feature-planning.md](tunnel-feature-planning.md) · [route-tracing-design.md](route-tracing-design.md) · [message-center-and-feed.md](message-center-and-feed.md) | Per-feature designs |

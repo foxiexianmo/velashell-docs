@@ -210,9 +210,9 @@ flowchart TD
 
 ## 5. 停靠与窗口壳
 
-### VelaDock（零第三方依赖）
+### 文档与工具窗口
 
-替换了 `Dock.Avalonia`，方案见 [dock-replacement-plan.md](dock-replacement-plan.md)。
+中央文档由 VelaDock 承载，外层 `ToolWorkspace` 使用 Dock.Avalonia、Dock.Model.Mvvm 和 Fluent 主题。唯一的文档区复用现有 `DockWorkspaceControl`，移动或复位工具时不重新创建会话。详见 [停靠设计记录](dock-replacement-plan.md)。
 
 | 层 | 内容 |
 | --- | --- |
@@ -366,7 +366,7 @@ graph TD
 > ⚠️ **仓储加密必须写副本，不可原地改传入的 profile** —— 内存里那份明文正被活动连接使用，
 > 原地加密会把它改成密文，表现是「重连突然认证失败」。
 
-**设备本地状态**（侧栏分区折叠、记住的高度）存在 `app_config/state`，**不进 Gist 同步**。
+旧版侧栏高度和折叠记录保留在 `app_config/state`。当前工作区从本机工具布局恢复。
 
 快捷命令经 `IQuickCommandRepository` 装载，它自己负责 v1 SonnetDB 与遗留 JSON 的迁移、
 备份、schema 校验与 Gist 兼容的 v1/v2 快照 —— UI 与同步服务**从不直接碰** SonnetDB 文档。
@@ -377,10 +377,7 @@ graph TD
 这几样在 Gist 快照里同样只是加出来的字段，schema 仍是 v2：旧客户端可能忽略新字段，在保存或再次推送时将其丢掉（只丢偏好，不丢命令正文；`ExecuteAfterSend` 缺失后回到 `false`）。
 该字段只控制侧栏发送正文后按终端模式额外编码一次 Enter，每个目标标签一次、不经同步频道二次转发；变量与多行确认仍先完成，补全接受仍只填入。关闭开关不消除未启用括号粘贴时正文换行带来的逐行执行风险，详见[交互与界面规格 §14.4](交互与界面规格.md)。
 
-布局模板（2026-10-25 起随 Gist 同步）走的是另一条路：经 `Core/Layouts/LayoutTemplateStore`（DI 单例，界面与同步服务共用一个实例，读改写在一把锁里）读写 `layout_templates` / `layout_template_tombstones`，
-界面与同步服务都不直接碰这两个集合。Gist 里单独一个 `velashell-layouts.json`、自带 `schemaVersion`，按模板 Id 合并、墓碑保留 180 天，合并规则在 `LayoutTemplateMerge`（纯函数）。
-之所以不像快捷命令那样「只加字段」：旧客户端整份推回去会抹掉新段连同墓碑，而单独的文件它碰不到。模板、节点、标签三层带 `JsonExtensionData`，更新版本加的字段原样往返；
-本机的增删改报 `Changed`（自动同步据此防抖推送），同步写进来的报 `SyncApplied`（管理窗口回到界面线程重读，不再触发推送）。
+`ToolWorkspace` 通过 `IAppDataStore` 写入本机 SonnetDB 的 `windowLayout/toolWorkspace.v1`。变更后等待 450 ms 合并写入，复位和退出时立即提交。只记录工具类型、分组、比例、选中项、自动隐藏方向及浮窗几何。会话相关工具在使用时恢复位置，布局不含主机名、命令和连接凭据。普通会话恢复独立执行。旧版模板集合及 Gist 中的 `velashell-layouts.json` 保留，现行客户端不再读写。
 
 ### ⚠️ SonnetDB 的几处方言坑
 
@@ -540,7 +537,7 @@ Serilog 管道由 `DiagnosticLog.Initialize` 在 `Program.Main` 最开头挂进 
 | 文档 | 内容 |
 | --- | --- |
 | [架构设计.md](架构设计.md) | 工程化重构蓝图（为什么这么分层） |
-| [dock-replacement-plan.md](dock-replacement-plan.md) | VelaDock 替换 Dock.Avalonia 的方案与集成面分析 |
+| [停靠设计记录](dock-replacement-plan.md) | VelaDock 文档区与 Dock.Avalonia 工具窗口 |
 | [交互与界面规格.md](交互与界面规格.md) | 交互逻辑与设计令牌 |
 | [settings-audit.md](settings-audit.md) | 设置项审计台账 |
 | [隧道功能规划.md](隧道功能规划.md) · [路由追踪设计.md](路由追踪设计.md) · [消息中心与资讯源.md](消息中心与资讯源.md) | 各功能的详细设计 |
