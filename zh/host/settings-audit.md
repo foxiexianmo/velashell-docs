@@ -30,7 +30,7 @@
 | ID | 优先级 | 涉及功能 | 问题类型 | 当前行为 | 建议处理 | 源码依据 | 状态 |
 |---|---|---|---|---|---|---|---|
 | C-01 | P0 | 终端 Bell、视觉闪烁 | 真实运行时冲突 | `VisualBell=true` 会覆盖“系统提示音”和“静音”,因为实际判断为 `VisualBell \|\| BellMode == "visual"` | 删除独立 `VisualBell`,只保留“系统提示音 / 视觉闪烁 / 不提示”三态 Bell 设置;迁移旧配置 | `AppSettings.cs:222,226`;`VelaTerminalControl.cs:217-220,472`;`MainWindowViewModel.cs:1565-1566` | ✅ 已完成(2026-07-11):`BellMode` 成为唯一权威;`VisualBell` 仅保留为迁移槽位,两个设置服务载入时经 `AppSettings.Normalize()` 迁移为 `BellMode=visual` 并清除旧值;终端控件属性与设置页独立开关已删除 |
-| C-02 | P1 | 最大重试 | 多个运行时权威 | 设置中的 `General.MaxRetries` 控制一部分自动重连流程,但 `TerminalTabViewModel` 仍把最大尝试次数硬编码为 3 | 重命名为“最大自动重连次数”,让全部自动重连路径读取同一个值 | `AppSettings.cs:65`;`MainWindowViewModel.cs:1325`;`TerminalTabViewModel.cs:297` | ✅ 已完成:`TerminalTabViewModel.MaxReconnectAttempts` 改为可写属性,由宿主在断开处理时按设置下发;UI 改名“最大自动重连次数”并移入“行为 > 自动重连”从属位置(范围 1-20) |
+| C-02 | P1 | 最大重试 | 多个运行时权威 | 设置中的 `General.MaxRetries` 控制一部分自动重连流程,但 `TerminalTabViewModel` 仍把最大尝试次数硬编码为 3 | 重命名为“最大自动重连次数”,让全部自动重连路径读取同一个值 | `AppSettings.cs:65`;`MainWindowViewModel.cs:1325`;`TerminalTabViewModel.cs:297` | ✅ 已完成:`TerminalTabViewModel.MaxReconnectAttempts` 改为可写属性,由宿主在断开处理时按设置下发;UI 改名“最大自动重连次数”并移入“行为 > 自动重连”从属位置(范围 1-100) |
 | C-03 | P1 | 关闭前确认、最小化到托盘 | 未说明的优先级 | 启用最小化到托盘后,窗口关闭会先最小化,不进入关闭确认流程 | 将名称改为“退出应用前确认”,描述中说明最小化到托盘时不触发 | `AppSettings.cs:55,78`;`MainWindow.axaml.cs:297-310` | ✅ 已完成:改名“退出应用前确认”,描述明确托盘优先;托盘项描述同时说明“经托盘菜单「退出」才真正退出” |
 | C-04 | P1 | 显示隐藏文件 | 设置与会话状态不一致 | 文件浏览器工具栏只修改当前 ViewModel,没有写回持久化设置 | 推荐将工具栏切换写回 `Transfer.ShowHiddenFiles`;否则从设置中心移除并明确为会话状态 | `AppSettings.cs:276`;`MainWindowViewModel.cs:508`;`FileBrowserViewModel.cs:80,248-260` | ✅ 已完成:工具栏切换经 `ShowHiddenFilesToggled` 回调写回并保存 `Transfer.ShowHiddenFiles`;设置保存后广播同步所有已打开的文件面板;设置页描述注明两处联动;2026-10-25 起单栏、双栏文件标签的远端栏也在内(此前文件标签不读也不写) |
 | C-05 | P1 | 回滚缓冲行数 | 默认值不一致 | 设置模型默认 50000,SettingsViewModel 默认 10000 | 只保留一个默认值来源,推荐由 `AppSettings` 或默认配置工厂提供 | `AppSettings.cs:19`;`SettingsViewModel.cs:114` | ✅ 已完成:VM 初始值改为取自 `new AppSettings()`,不再自行声明业务默认值 |
@@ -806,8 +806,12 @@ Issue #854 要 CMD / PowerShell 的管理员本地终端,又不能像 Windows 11
 
 ### 2026-12-21 文件栏运行程序与编辑器自动刷新控件
 
-「运行程序」使用当前文件栏所属终端，与目录按钮共用输入检查。`sudo` 默认关闭，仅对当前选中的可执行普通文件生效，换选或取消即清空，不保存至连接或全局设置。编辑器状态栏调整控件布局，刷新间隔和两个开关仍仅在当前窗口生效。
+「运行程序」使用当前文件栏所属终端，与目录按钮共用输入检查。`sudo` 默认关闭，由文件栏的 `S` 开关控制。选择、刷新与切换目录不会清空勾选。本机 `fileRunPreferences` 按已保存连接 ID 记忆布尔值，临时连接不落盘，不存储 sudo 密码。编辑器状态栏调整控件布局，刷新间隔和两个开关仍仅在当前窗口生效。
 
 ### 2026-12-08 复制目录记忆与开发版本
 
 远端「复制到」改用目录选择窗口，支持鼠标与路径输入，单项／多项保留原名，不新增设置开关。本机 SonnetDB 的 `remoteCopyDirectories` 集合按已保存连接 ID 保存最近确认目录，同一连接各面板共用、重启有效；不写入连接配置，不随连接导出或云同步。临时连接仅在当前会话内记忆，取消或浏览不保存。读取失败使用可用的内存状态／当前目录，写入失败记录日志且不阻止复制；失效目录按当前浏览目录、根目录回退。开发版本递增为 0.0.4-dev，AssemblyVersion／FileVersion 为 0.0.4；沿用 Debug 兼容版本与正式标签注入规则，本次提交推送开发版本。
+
+### 2026-12-24 终端自动重连
+
+`General.MaxRetries` 默认 60 次（设置页 1–100），`General.ReconnectIntervalSeconds` 默认固定 2 秒（1–300）。旧版 3 次、5 秒组合只迁移一次，其他自定义值保留。断线判定后首次立即尝试，后续按固定间隔调度。重连时限为次数乘以间隔，默认 120 秒，包含握手耗时。唤醒与网络恢复不重置本轮，保活、隧道和文件传输重试设置独立。
