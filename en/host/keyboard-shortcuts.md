@@ -32,7 +32,8 @@ Find the right place by scope, then come back and update the table:
 | Clipboard / paging / key encoding inside the terminal control | `src/VelaShell.Terminal/Input/TerminalKeyRouter.cs`, `src/VelaShell.Terminal/Emulation/InputEncoder.cs` |
 | Terminal mouse gestures (selection, zoom, links) | `src/VelaShell.Terminal/Rendering/VelaTerminalControl.cs` |
 | Search bar (matched against the keymap), completion popup, shared-password list, disconnected-state keys | `src/VelaShell/Views/TerminalTabView.axaml.cs` |
-| Command palette / file manager / process manager / editor / dialogs | each view's own `OnKeyDown` |
+| File pane keyboard shortcuts and mouse side buttons | `src/VelaShell/Views/FilePaneKeys.cs` and the local and remote file pane views |
+| Command palette / process manager / editor / dialogs | each view's own `OnKeyDown` |
 | Esc cancelling a dock drag | `src/VelaShell/Docking/Controls/DockDragController.cs` |
 | Explorer multi-select and dragging | `src/VelaShell/Views/SessionTreeView.axaml.cs` (rules in `src/VelaShell.Presentation/ViewModels/SessionTreeViewModel.cs`) |
 | AI assistant panel | `plugins/VelaShell.Plugin.Ai/Ui/ChatPanelView*.cs` |
@@ -296,6 +297,8 @@ The shared-password list that pops up against the cursor row when a password pro
 | Return from the filter box to the file list | `Enter` | Only while the filter box has focus |
 | Go back to the previous directory | `Alt+←` | While this pane has focus (not the input field) |
 | Go forward to the directory before going back | `Alt+→` | While this pane has focus (not the input field) |
+| Go back to the previous directory | `XButton1` | Mouse side button over the pane, even without focus |
+| Go forward to the directory before going back | `XButton2` | Mouse side button over the pane, even without focus |
 
 ### File Operations
 
