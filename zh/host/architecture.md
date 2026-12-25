@@ -220,7 +220,7 @@ flowchart TD
 | `Docking/Controls/` | `DockWorkspaceControl`（按树渲染 Grid + GridSplitter，**按文档缓存视图**）、`DockGroupControl`（标签条 + 溢出）、`DockTabItem`、`DockDragController` + `DockDropOverlay`（拖拽重排插入线、跨组并入、五区拖放分屏，Esc 取消） |
 
 文档就是活动的 SSH / 本地 / SFTP 会话，每个 `TerminalTabView` 按文档缓存、跨标签切换复用。
-**浮动窗口按产品决策不实现** —— 多屏需求由五区拖放分屏承担。
+中央文档只在工作区内分屏。外层工具支持浮动。Windows 浮窗标题拖动交给 Dock 的指针拖放，避免系统仅显示移动轮廓时延迟发送位置通知。局部和全局目标用同一套命中判断绘制强调色指示器和半透明预览。浮窗恢复按每个工具的原组和相邻分支逐项插回，保留其他工具的后续调整。
 
 ### 窗口壳
 
@@ -377,7 +377,7 @@ graph TD
 这几样在 Gist 快照里同样只是加出来的字段，schema 仍是 v2：旧客户端可能忽略新字段，在保存或再次推送时将其丢掉（只丢偏好，不丢命令正文；`ExecuteAfterSend` 缺失后回到 `false`）。
 该字段只控制侧栏发送正文后按终端模式额外编码一次 Enter，每个目标标签一次、不经同步频道二次转发；变量与多行确认仍先完成，补全接受仍只填入。关闭开关不消除未启用括号粘贴时正文换行带来的逐行执行风险，详见[交互与界面规格 §14.4](交互与界面规格.md)。
 
-`ToolWorkspace` 通过 `IAppDataStore` 写入本机 SonnetDB 的 `windowLayout/toolWorkspace.v1`。变更后等待 450 ms 合并写入，手动保存、复位和退出时立即提交。只记录工具类型、分组、比例、选中项、自动隐藏方向及浮窗几何。会话相关工具在使用时恢复位置，布局不含主机名、命令和连接凭据。普通会话恢复独立执行。旧版模板集合及 Gist 中的 `velashell-layouts.json` 保留，现行客户端不再读写。
+`ToolWorkspace` 通过 `IAppDataStore` 写入本机 SonnetDB 的 `windowLayout/toolWorkspace.v1`。变更后等待 450 ms 合并写入，手动保存、复位和退出时立即提交。记录工具类型、分组、比例、选中项、自动隐藏方向及浮窗几何。可选的 `Homes` 保存浮动前的标签顺序、相邻区域、方向和比例。旧布局缺少该字段时使用默认停靠位置。会话相关工具按类型记忆位置，布局不含主机名、命令和连接凭据。普通会话恢复独立执行。旧版模板集合及 Gist 中的 `velashell-layouts.json` 保留，现行客户端不再读写。
 
 ### ⚠️ SonnetDB 的几处方言坑
 

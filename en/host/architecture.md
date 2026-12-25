@@ -256,8 +256,11 @@ VelaDock hosts documents inside a single fixed document area. The outer `ToolWor
 | `Docking/Controls/` | `DockWorkspaceControl` (renders the split tree as Grid + GridSplitter, **caches views per document**), `DockGroupControl` (tab strip + overflow), `DockTabItem`, `DockDragController` + `DockDropOverlay` (reorder insertion line, cross-group merge, five-zone drag-drop split, Esc cancels) |
 
 Documents *are* the live SSH / local / SFTP sessions; each `TerminalTabView` is cached per document
-and reused across tab switches. **Floating windows are deliberately not implemented** — multi-screen
-needs are served by the five-zone split.
+and reused across tab switches. Documents split within the workspace. Outer tools can float.
+On Windows, floating title grips use Dock pointer events so the guides still update when the system
+shows only window outlines during moves. The local and global guides share Dock's hit testing with
+the translucent preview. Restoring a floating window inserts each tool back into its former group
+or beside a surviving neighbor while preserving other layout changes.
 
 ### Window shell
 
@@ -472,7 +475,7 @@ Each `QuickCommand.ExecuteAfterSend` (`bool`, default `false`, joesdu/VelaShell#
 These are added fields in the Gist snapshot and the schema stays v2: older clients may ignore them and drop them when saving or pushing again (only preferences are lost, not command bodies; a missing `ExecuteAfterSend` falls back to `false`).
 The field only controls sending one extra Enter, encoded for the terminal's mode, after the sidebar has sent the body: once per target tab, without forwarding it again through sync channels. Variable and multiline confirmation still come first; accepting completion still only inserts text. Turning the switch off does not remove the risk of embedded newlines executing lines without bracketed paste; see [Interaction and UI specs §14.4](interaction-and-ui-specs.md).
 
-`ToolWorkspace` writes the local SonnetDB entry `windowLayout/toolWorkspace.v1` via `IAppDataStore`. Writes coalesce for 450 ms and flush on manual save, reset and exit. The entry contains tool kinds, groups, proportions, selection, auto-hide edges and floating bounds. Session tools restore their positions on demand. Hostnames, commands and credentials stay out of this entry. Ordinary session restore runs separately. The client leaves legacy template collections and the Gist file `velashell-layouts.json` untouched.
+`ToolWorkspace` writes the local SonnetDB entry `windowLayout/toolWorkspace.v1` via `IAppDataStore`. Writes coalesce for 450 ms and flush on manual save, reset and exit. The entry contains tool kinds, groups, proportions, selection, auto-hide edges and floating bounds. The optional `Homes` field records tab order, neighboring areas, directions and proportions before floating. Older layouts fall back to default dock positions. Session tools restore positions by tool kind on demand. Hostnames, commands and credentials stay out of this entry. Ordinary session restore runs separately. The client leaves legacy template collections and the Gist file `velashell-layouts.json` untouched.
 
 ### ⚠️ SonnetDB dialect traps
 

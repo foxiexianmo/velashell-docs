@@ -249,6 +249,7 @@ The shared-password list that pops up against the cursor row when a password pro
 | Add a separate block selection | `Ctrl+Shift+Alt+Drag` | — |
 | Select text despite mouse reporting | `Shift+Drag` | Needed when the app enables mouse reporting |
 | Paste with the right button | `Right Click` | Can be turned off in Settings |
+| Color selected terminal text | `Shift+Right Click` | Select text on one line first |
 | Zoom the terminal font | `Ctrl+Wheel` | — |
 | Scroll the buffer five times faster | `Alt+Wheel` | — |
 | Close Tab | `Tab+Middle Click` | Not on pinned tabs |
