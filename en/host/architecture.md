@@ -261,9 +261,11 @@ Before switching tabs, `FileBrowserView` captures the originating window for eac
 
 Documents *are* the live SSH / local / SFTP sessions; each `TerminalTabView` is cached per document
 and reused across tab switches. Documents split within the workspace. Outer tools can float.
-`ToolWorkspace` records the tool and group when a bottom tab is pressed. Dock may temporarily select a neighbor during the preview. The factory uses the pressed tool when detaching the tab. Header and grip drags retain group behavior.
+`ToolWorkspace` records the tool and group when a bottom tab is pressed. Dock handles reordering within the strip. Only the pressed tool detaches when the pointer leaves the strip. Header and grip drags move the group.
 
-On Windows the host moves the existing floating window by the screen-pixel delta after Dock converts the current pointer coordinates. During the drag it excludes the source window's drop areas and hides the duplicate preview window. Dock keeps its local and global guides, hit testing and drop preview. Releasing without a target retains the window. Cancellation restores its position, and completion clears the temporary overrides. Restoring a floating window inserts each tool back into its former group or beside a surviving neighbor while preserving other layout changes.
+On Windows, `ToolDrag` captures the pointer on the window where the drag started. Once the drag crosses the threshold, `SplitToWindow` moves the tool or group into a floating window without taking focus. Dragging a floating header reuses the existing window. Both paths move the actual window by the screen-pixel delta without opening a separate drag preview window.
+
+`ToolDropTargets` finds the workspace under the pointer in window stacking order, excluding the moving window. Global guides attach to the workspace and local guides to a tool group or the central document area. The terminal area allows splits on all four sides. Only tool groups accept a center merge. Dock's target controls and manager handle the preview, validation and drop. Releasing away from the guides retains the floating window. Layout writes pause during the drag. Cancellation restores the tab position, split proportions or floating coordinates. The restore button still returns tools to their former group or beside a surviving neighbor while preserving other layout changes.
 
 ### Window shell
 
