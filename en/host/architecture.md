@@ -250,6 +250,10 @@ historical `VELASHELL_ZMODEM_TRACE=1` still works) to dump protocol frames.
 
 VelaDock hosts documents inside a single fixed document area. The outer `ToolWorkspace` uses Dock.Avalonia, Dock.Model.Mvvm and the Fluent theme. Moving or resetting tools reuses the same `DockWorkspaceControl` and its sessions. See [docking design history](dock-replacement-plan.md).
 
+`ToolWorkspace` places a newly opened `transfers` tab in the actual tool group that owns `files`, including floating groups. It defaults to the bottom if no group is available. Existing tools activate or preview in place. A visible tool keeps its layout. `FileTransferViewModel` tracks the queue, progress and open state. A batch requests display once at the start. Row changes, batch settlement and notifications only update data or send messages.
+
+Before switching tabs, `FileBrowserView` captures the originating window for each batch. Low disk space and name conflict prompts use that window even when the tab switch detaches the file view from the visual tree. `FileBrowserViewModel` checks the source, session and owner before queuing uploads. Closing Transfers leaves queued tasks running.
+
 | Layer | Contents |
 | --- | --- |
 | `Docking/Model/` | **Pure INPC, unit-testable**: `DockWorkspace` / `DockGroup` / `DockSplit` / `DockDocument`; empty secondary groups collapse, single-child splits are promoted |

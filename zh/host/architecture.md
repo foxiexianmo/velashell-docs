@@ -214,6 +214,10 @@ flowchart TD
 
 中央文档由 VelaDock 承载，外层 `ToolWorkspace` 使用 Dock.Avalonia、Dock.Model.Mvvm 和 Fluent 主题。唯一的文档区复用现有 `DockWorkspaceControl`，移动或复位工具时不重新创建会话。详见 [停靠设计记录](dock-replacement-plan.md)。
 
+`ToolWorkspace` 将新打开的 `transfers` 放入 `files` 实际所属的工具组，支持浮窗。没有可用组时使用默认底部位置。已打开的传输工具原位激活或预览，已可见时保持布局不变。`FileTransferViewModel` 保存队列、进度和窗口打开状态。批次开始时请求显示一次，行变化、批次结束和通知只更新数据或发送消息。
+
+`FileBrowserView` 在切换标签前为每个批次捕获发起窗口，供空间不足和同名冲突确认共用。标签切换可将文件视图移出可视树。进入上传队列前，`FileBrowserViewModel` 核对来源、会话和窗口有效性。关闭传输工具不会取消已登记的任务。
+
 | 层 | 内容 |
 | --- | --- |
 | `Docking/Model/` | **纯 INPC，可单测**：`DockWorkspace` / `DockGroup` / `DockSplit` / `DockDocument`；空的次级组自动折叠、单子分栏自动提升 |

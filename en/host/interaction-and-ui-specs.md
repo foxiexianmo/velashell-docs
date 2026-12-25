@@ -12,7 +12,7 @@ VelaShell is a modern SSH/SFTP terminal client for operations and development. I
 
 - **Keyboard first**: almost every function can be completed through the command palette (Ctrl+P) or keyboard shortcuts.
 - **High information density without crowding**: monospaced fonts carry data, UI fonts carry actions, and the color palette remains restrained.
-- **Floating auxiliary tools**: file transfer, tunneling, and resource monitoring appear as on-demand floating panels that do not consume main terminal space.
+- **Auxiliary tools** can open on demand, dock, float or auto-hide. These include transfers, tunnels and resource monitoring.
 - **Dark by default, light as an option**: the design provides dark and light themes, and all colors use tokens.
 
 ---
@@ -564,12 +564,12 @@ Asynchronous queries validate input generation and prefix. Old results cannot re
       (same as right-click “Open”) / configured editor (same as “Open with default editor”). The default stays the system
       default app so existing users' muscle memory is untouched; it uploads changes back as well.
   - **Automatic upload-back** (the system-default-app and configured-editor paths; the built-in editor is covered above):
-    - The download goes through the transfer overlay (progress, throttling, cancellable) into an exclusive subdirectory of
+    - The download goes through the Transfers window (progress, throttling, cancellable) into an exclusive subdirectory of
       `%TEMP%/VelaShell/remote-edit/<8 chars>/`, then the chosen program opens it.
     - The local copy is watched: writes, size changes and renames all count (many editors' “safe save” writes a temporary
       file and renames it over the original). After a save, a 600 ms debounce, then a wait until the file is readable (up
       to 3 more tries × 300 ms while the editor briefly holds a lock), and the copy is uploaded to its original path
-      through the transfer overlay, which shows a row as usual; a save made during the upload is uploaded right after it.
+      through the Transfers window, which shows a row as usual; a save made during the upload is uploaded right after it.
       An event on a copy whose length and mtime still match the last copy known to equal the remote (e.g. macOS FSEvents
       delivering the download's creation event late, or a rename away and back) uploads nothing; after an upload the uploaded
       snapshot is remembered, so one save is never uploaded twice (since 2026-10-31).
@@ -738,7 +738,7 @@ Opened from the multi-select in §3 (exactly two connections): one file tab with
   - Toolbar "Copy to right ›" and "‹ Copy to left": moves the files and folders selected in one pane into the other pane's current folder;
   - dragging rows from one pane onto the other (only rows from the other pane of the same document are accepted).
   - The data is **streamed through this computer's memory and never written to local disk**: the source is read sequentially while the target is written, so it takes about as long as the slower leg. The protocols have no server-to-server copy primitive, and running `scp` / `rsync` on A to reach B directly is deliberately not done (it needs B's credentials or a forwarded agent on A, and A must be able to reach B).
-  - It shares the upload pipeline: conflict policy, concurrency limit, bandwidth limit (counted as upload), preserve timestamps, transfer log (direction logged as `RELAY`), and retry from the transfer popup after a failure (temporary failures are retried automatically first, see §9; relays do not go into the transfer queue, so a dropped connection still ends in a failure + “Retry”). The transfer popup shows the direction as `⇄`.
+  - It shares the upload pipeline: conflict policy, concurrency limit, bandwidth limit (counted as upload), preserve timestamps, transfer log (direction logged as `RELAY`), and retry from the Transfers window after a failure (temporary failures are retried automatically first, see §9; relays do not go into the transfer queue, so a dropped connection still ends in a failure + “Retry”). The Transfers window shows the direction as `⇄`.
   - **Resume**: same rules as uploads (Settings → File Transfer → Resume). After a cancel or failure the partial target is kept; on retry, or the next time the same file is transferred, the target is verified to be a prefix of the source (the target's current length, backed off by one in-flight write window, tail compared) and writing continues from there. Resuming needs to seek within the source, so it **only happens when the source is SFTP**; when the source is FTP or a plugin protocol (sequential reads only), or the target is a plugin protocol (the SDK's streamed upload does not resume), the resume point cannot be verified and the file is **handled by the same-name conflict policy** (the same path as a verified mismatch) rather than silently sent again in full — which would overwrite an unrelated file of the same name without asking. With resume turned off, a failure midway follows the "clean up partial files" setting. If the source cannot be read before writing starts (deleted / renamed), the target is untouched and an existing file of the same name is **never** deleted as if it were a partial file. A cancel is reported as a cancel, not as "transfer interrupted, can be resumed".
   - Folders are recursive; links to directories nested inside them are not followed (same rule as downloads).
 - **Compare directories**: compares the current level of both panes (by size and modification time, using the inferred time precision when either side is FTP; an FTP side with a server time zone converts its LIST times with it, and by-day comparison uses the left pane's calendar), selects the newer, unique or different entries in each pane, and shows the summary on the right of the toolbar.
@@ -893,7 +893,7 @@ Use `Ctrl+P` or the Edit menu to open the Command Palette. It docks below the te
 
 ## 9. File transfer tool window
 
-The tool opens for active transfers or paused batches. You can also open it from View.
+Open the tool from **View → Transfers** or the file manager toolbar. Starting a batch or restoring a paused queue at startup can also show the tool.
 
 **Structure**:
 - The toolbar shows the task count and batch actions. Closing the tool leaves transfers running.
@@ -910,15 +910,16 @@ The tool opens for active transfers or paused batches. You can also open it from
 
 **Interaction logic (★critical)**:
 1. Drag the tool title to change its position, as described in §4C.
-2. Starting a transfer opens the tool.
+2. Confirming an upload or dropping local files shows Transfers before scanning. A new tab joins the file manager's current group and becomes active, including in a floating group. Without a file manager group it docks at the bottom. Select an existing tab in place or preview an auto-hidden tool. Leave position and focus unchanged when Transfers is already visible.
+   - The originating window hosts low disk space and name conflict prompts even after the tab switch. Offer Overwrite, Overwrite all, Skip and Skip all. Closing the prompt skips the file. Abort the batch before writing if the source pane, session or owner is no longer valid.
 3. **Real-time progress**: stack multiple tasks vertically; the badge count equals the number of active tasks.
    - **SFTP uploads** count bytes from the continuous-confirmation waterline (`DurableLength`) after each `WRITE` receives `STATUS OK`, not bytes merely enqueued into the pipeline. While `Flush` drains in-flight writes, sample every 200 ms and throttle UI reports to 100 ms. Force an update when confirmed bytes reach the total, and report the full frame only once (when both a `Flush` sample and the last write callback hit the total, only the first passes, and successful finalization does not add another), but **100% is not `Completed`**: completion still waits for optional `fsync` and successful `CLOSE`; a failure during finalization remains a failure. For uploads / downloads a plugin starts through the remote file capability, the full frame (which plugins treat as "done") is not forwarded with the host's progress; it is sent once after the transfer task succeeds, and never when it fails.
    - For **resumed SFTP uploads/downloads**, the percentage includes the verified prefix. Speed is `(cumulative transferred bytes − verified prefix) / elapsed time since verification`, still the **whole-transfer average for this attempt**, not an instantaneous rate; neither the existing prefix nor verification time contributes.
    - **Sub-byte rates** (`0 < rate < 1 B/s`) must format safely as `B/s`; they must never index outside the units array and block UI updates.
-4. **Automatic disappearance**: **when all transfer tasks complete, or all are canceled/failed and acknowledged, the panel disappears automatically**. After all tasks complete, it is recommended to remain for about 3 seconds showing the “Complete” state before fading out. If a new task is added during that period, reset the timer. While paused batches exist the panel does not hide by itself (`x` still collapses it).
+4. **Independent window**. Completion, failure, pause, cancellation, an empty scan and clearing records leave the window's open or closed state unchanged. Closing the tool leaves the batch running. Later items and completion notifications in that batch neither reopen the tool nor switch tabs. When enabled, completion notifications play a sound and show a message. Another upload can reopen the tool. Pinning, auto-hide, dragging, floating and layout restoration follow §4C.
 5. **Failures and retries** (since 2026-10-24): temporary failures (dropped connection, time-out, channel closed) are retried automatically on the same connection as many times as Settings → File Transfer → “Retry failed transfers” says (0–10, default 3), waiting 1 s and doubling up to 30 s; meanwhile the entry goes back to waiting and keeps its transfer slot. With resume on and bytes actually sent in that attempt, the retry continues from the partial file on the target; if not a byte moved it starts again from the original offset; with resume off the whole file is sent again. Permission denied, disk full, missing paths, a server refusing the write and user cancellation are not retried; an entry that still fails after retrying reads “Still failing after N retries: reason”. Same-session copies are not retried, and nothing is retried on the original session once its panel is gone. On FTP (since 2026-11-01), a data connection reset mid-transfer, or a 426 reply (connection closed; transfer aborted), is reported as a data-connection interruption (`VelaFtpTransferInterruptedException`) and retried as a temporary failure as long as the control connection still answers NOOP afterwards: the session is not marked failed (its dot in the tree does not turn grey) and the control connection stays in use. A dropped control connection still counts as a disconnect and marks the session failed; if the control connection carries a 4xx / 5xx answer other than 426 (e.g. 452 disk full), that answer decides and the file is not retried. FluentFTP's own in-place upload resume is refused (it re-sends STOR without REST, truncating the remote partial to zero); the resume point always comes from the resume probe and the tail check. When the server cannot resume at an offset (it answers REST / APPE with 500 / 502 / 504), a retry that was resuming the partial file this transfer itself wrote starts over from the beginning and does not count as another retry; a planned resume of a shorter file that was already on the destination that cannot be performed (`VelaSftpResumeUnsupportedException`, a subtype of the resume-verification failure) goes to the same-name conflict policy, so the file is never overwritten without asking.
    - When the retries run out or the connection is gone, an upload / download batch started from a file panel **stops as a whole** and becomes one “paused batch” row; the remaining files do not start (instead of failing one red row after another). A permanently failing item is still marked red and the batch goes on. Other transfers (dual-pane relays, directory sync, panels without a connection profile) still end in a red failure + “Retry”.
-   - Mark failed tasks in red and show “Retry”. Clicking `x` manually only collapses the panel; tasks continue in the background and can be reopened from the status bar or command palette.
+   - Mark failed tasks in red and show “Retry”. The title bar close button closes the window. The × at the end of a row cancels that file.
 6. **Resume / restart** (since 2026-10-24): paused batches are kept in the local SonnetDB collection `transfer_queue` (only the files not yet settled, with direction and paths, not the bytes transferred); batches unfinished at exit are restored as paused on the next start (“not finished when VelaShell last closed”) and the panel shows up, but **no server is connected at startup**.
    - A batch whose first save did not complete (the process died mid-save, or one chunk failed to write), or whose discard was cut short, does not appear on the next start —
      it is never restored as a paused batch quietly missing files, and a discarded batch never comes back; unreadable queue documents are skipped and deleted without blocking the other batches (since 2026-10-31).
@@ -2145,7 +2146,7 @@ Open these as tabs or standalone floating windows. All can also be entered from 
 
 ## 17. Floating Panel Management and Boundary Rules (General Constraints for the Agent)
 
-1. **Floating panel levels**: Settings/New Connection/Password are **modal dialogs** (centered + overlay); the command palette is **quasi-modal** (overlay, close with Esc); file transfer/Tunnel/Resource Monitor are **non-modal floating panels** (no overlay, can coexist with the main interface).
+1. **Window types**. Settings, New Connection and Password use modal dialogs. The command palette is quasi-modal and closes with Esc. Transfers, tunnels and resource monitoring are non-modal tool windows that can dock or float.
 2. **Singletons**: the command palette, tunnel panel, resource monitor panel, and file transfer component are each global singletons. Repeated triggers focus the existing instance instead of creating another.
 3. **Screen/window boundary avoidance**: all mouse-following or anchor-following floating panels automatically flip direction at an edge and remain fully visible.
 4. Tool windows restore from the local layout, see §4C.
@@ -2162,7 +2163,7 @@ Open these as tabs or standalone floating windows. All can also be entered from 
 2. **P0 Top-level structure refactor**: menu bar (§4A, including the text menu + global feature button `GQQwj`) + tab bar (§4B, overflow scrolling `◀▶`, `▾` drop-down, drag reordering, splitting).
 3. **P0 Terminal engine integration**: VT rendering + input + selection/copy/search.
 4. **P1 Command palette (§8)** and **New Connection/Authentication flow (§13)**.
-5. **P1 File browser + transfer component (§6/§9)**: drag-and-drop upload/download + floating progress + automatic disappearance.
+5. **P1 File browser and Transfers (§6/§9)** cover drag-and-drop uploads and downloads, docking, progress and background transfers.
 6. **P1 Tunnel panel (§10)** and **Resource Monitor hover panel (§11)**.
 7. **P2 Full Settings pages (§14)** and **Advanced panels (§15)**.
 8. Follow the floating panel and boundary rules in §17 throughout.
