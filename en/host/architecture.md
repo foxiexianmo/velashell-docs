@@ -261,10 +261,9 @@ Before switching tabs, `FileBrowserView` captures the originating window for eac
 
 Documents *are* the live SSH / local / SFTP sessions; each `TerminalTabView` is cached per document
 and reused across tab switches. Documents split within the workspace. Outer tools can float.
-On Windows, floating title grips use Dock pointer events so the guides still update when the system
-shows only window outlines during moves. The local and global guides share Dock's hit testing with
-the translucent preview. Restoring a floating window inserts each tool back into its former group
-or beside a surviving neighbor while preserving other layout changes.
+`ToolWorkspace` records the tool and group when a bottom tab is pressed. Dock may temporarily select a neighbor during the preview. The factory uses the pressed tool when detaching the tab. Header and grip drags retain group behavior.
+
+On Windows the host moves the existing floating window by the screen-pixel delta after Dock converts the current pointer coordinates. During the drag it excludes the source window's drop areas and hides the duplicate preview window. Dock keeps its local and global guides, hit testing and drop preview. Releasing without a target retains the window. Cancellation restores its position, and completion clears the temporary overrides. Restoring a floating window inserts each tool back into its former group or beside a surviving neighbor while preserving other layout changes.
 
 ### Window shell
 

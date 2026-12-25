@@ -409,7 +409,9 @@ in [settings-audit.md](settings-audit.md), eleventh batch; what users run into a
 
 ## 4C. Tool window layout
 
-Drag the title of a docked or floating tool to reveal the available workspace edge guides and a cross over the target tool group. The center joins the group and the four arms split it. The guides and translucent preview use the theme accent. Release to apply the preview or press Esc to cancel. A continuous 1px border separates tool tabs, the empty stretch of the strip and the auto-hide rail.
+Dragging a bottom tab moves only the tool under the pointer at press time. Reorder it within the strip or drag it out to float, join another group or split. The other tabs keep their group and relative order. Drag the top header or dotted grip to move the group. A continuous 1px border separates tool tabs, the empty stretch of the strip and the auto-hide rail.
+
+On Windows, dragging a floating header moves the existing window with the pointer at 60% opacity. Entering an eligible workspace reveals its edge guides. An eligible tool group also shows a cross for joining at the center or splitting on any side. The guides and translucent preview use the theme accent. Release over a valid target to apply the preview. Release elsewhere to keep the window floating at its new position. Esc or loss of pointer capture cancels the move and restores the starting position.
 
 **Restore to original dock position** on a floating window returns its tools to their previous groups, order and proportions. Double-clicking a floating tool title returns only the active tool. If the group is gone, use a surviving neighbor or the default position. Other layout changes remain in place. Submenu clicks cannot initiate a main window drag. Showing or hiding tools preserves the main window's position and size.
 
