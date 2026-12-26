@@ -49,7 +49,7 @@ sequenceDiagram
         end
     end
 
-    Note over C,S: After SUCCESS:<br/>· zlib@openssh.com starts compressing<br/>· enter the ssh-connection service
+    Note over C,S: After SUCCESS enter the ssh-connection service
 ```
 
 ---
@@ -421,6 +421,8 @@ fingerprint in the list, and that is correct.
 
 ### 4.6 Private key files
 
+Key loading reads up to 1 MiB from the open file and probes one additional byte to detect overflow. An oversized private key raises `KeyFormatInvalid`. Direct text input is limited to 1,048,576 UTF-16 code units.
+
 Local private keys are read by `SshPrivateKeyFile.LoadAsync` / `Parse`, which recognizes the format from the file header. Supported key
 types are Ed25519, RSA, and ECDSA P-256/384/521. 〔Decision〕An ECDSA curve is **recognized by the curve itself (its OID)**, not by its size: PKCS#8 / SEC1 can carry any curve,
 and secp256k1 and brainpoolP256r1 are 256-bit too — they used to be labelled `nistp256` and handed to the server, the signature failed to verify, and the only symptom was "this public key is not accepted".
@@ -724,7 +726,7 @@ Both positions must be accepted. **Received at any other position → protocol e
 | Extension | Purpose |
 | --- | --- |
 | `server-sig-algs` | §4.4 — without it the RSA signature algorithm cannot be chosen safely |
-| `delay-compression` | 〔Decision〕**Not implemented.** `zlib@openssh.com` already solves the same problem |
+| `delay-compression` | 〔Decision〕**Not implemented.** `zlib@openssh.com` uses its own activation rule. After `SSH_MSG_USERAUTH_SUCCESS`, it takes effect independently in each direction that negotiated it (00 §6.5). |
 | `no-flow-control` | 〔Decision〕**Not implemented.** Our window management depends on flow control |
 | `elevation` | 〔Decision〕**Not implemented** (Windows-server specific) |
 | `publickey-hostbound@openssh.com` | 〔Decision〕**Not implemented.** Its purpose is to let the agent's destination constraints be checked on the hops **forwarded onward**; for the first hop, the destination is handed to the agent by the session binding (`07-forwarding.md` §7.4), and this library is always the first hop — when going through jump hosts, every hop is also authenticated directly from the local machine |

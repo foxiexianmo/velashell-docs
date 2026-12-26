@@ -1,8 +1,8 @@
 # Release process (dotnet new templates)
 
-> This page covers how **this repository** is released. For the contract SDK see
-> [velashell-plugin-sdk](../sdk/release-process.md);
-> for `vela-plugin` and `VelaShell.PluginSdk.Build` see
+> This page covers how **this repository** is released. For the contract SDK and
+> `VelaShell.PluginSdk.Build` release process, see
+> [velashell-plugin-sdk](../sdk/release-process.md); for `vela-plugin` see
 > [velashell-plugin-cli](../cli/release-process.md).
 
 One release of this repository produces one package: `VelaShell.Plugin.Templates`.
@@ -117,7 +117,7 @@ This repository's policy:
 | --- | --- |
 | Policy name | `velashell-plugin-templates` (anything you will recognise) |
 | Policy owner | `joes_du` |
-| Repository Owner | `VelaShellLabs` |
+| Repository Owner | `VelaShell` |
 | **Repository** | `velashell-plugin-templates` |
 | **Workflow File** | `release.yml` — **the file name only**, without the `.github/workflows/` prefix |
 | Environment | Leave empty (the workflow does not use GitHub Environments) |

@@ -30,7 +30,7 @@
 | ID | 优先级 | 涉及功能 | 问题类型 | 当前行为 | 建议处理 | 源码依据 | 状态 |
 |---|---|---|---|---|---|---|---|
 | C-01 | P0 | 终端 Bell、视觉闪烁 | 真实运行时冲突 | `VisualBell=true` 会覆盖“系统提示音”和“静音”,因为实际判断为 `VisualBell \|\| BellMode == "visual"` | 删除独立 `VisualBell`,只保留“系统提示音 / 视觉闪烁 / 不提示”三态 Bell 设置;迁移旧配置 | `AppSettings.cs:222,226`;`VelaTerminalControl.cs:217-220,472`;`MainWindowViewModel.cs:1565-1566` | ✅ 已完成(2026-07-11):`BellMode` 成为唯一权威;`VisualBell` 仅保留为迁移槽位,两个设置服务载入时经 `AppSettings.Normalize()` 迁移为 `BellMode=visual` 并清除旧值;终端控件属性与设置页独立开关已删除 |
-| C-02 | P1 | 最大重试 | 多个运行时权威 | 设置中的 `General.MaxRetries` 控制一部分自动重连流程,但 `TerminalTabViewModel` 仍把最大尝试次数硬编码为 3 | 重命名为“最大自动重连次数”,让全部自动重连路径读取同一个值 | `AppSettings.cs:65`;`MainWindowViewModel.cs:1325`;`TerminalTabViewModel.cs:297` | ✅ 已完成:`TerminalTabViewModel.MaxReconnectAttempts` 改为可写属性,由宿主在断开处理时按设置下发;UI 改名“最大自动重连次数”并移入“行为 > 自动重连”从属位置(范围 1-20) |
+| C-02 | P1 | 最大重试 | 多个运行时权威 | 设置中的 `General.MaxRetries` 控制一部分自动重连流程,但 `TerminalTabViewModel` 仍把最大尝试次数硬编码为 3 | 重命名为“最大自动重连次数”,让全部自动重连路径读取同一个值 | `AppSettings.cs:65`;`MainWindowViewModel.cs:1325`;`TerminalTabViewModel.cs:297` | ✅ 已完成:`TerminalTabViewModel.MaxReconnectAttempts` 改为可写属性,由宿主在断开处理时按设置下发;UI 改名“最大自动重连次数”并移入“行为 > 自动重连”从属位置(范围 1-100) |
 | C-03 | P1 | 关闭前确认、最小化到托盘 | 未说明的优先级 | 启用最小化到托盘后,窗口关闭会先最小化,不进入关闭确认流程 | 将名称改为“退出应用前确认”,描述中说明最小化到托盘时不触发 | `AppSettings.cs:55,78`;`MainWindow.axaml.cs:297-310` | ✅ 已完成:改名“退出应用前确认”,描述明确托盘优先;托盘项描述同时说明“经托盘菜单「退出」才真正退出” |
 | C-04 | P1 | 显示隐藏文件 | 设置与会话状态不一致 | 文件浏览器工具栏只修改当前 ViewModel,没有写回持久化设置 | 推荐将工具栏切换写回 `Transfer.ShowHiddenFiles`;否则从设置中心移除并明确为会话状态 | `AppSettings.cs:276`;`MainWindowViewModel.cs:508`;`FileBrowserViewModel.cs:80,248-260` | ✅ 已完成:工具栏切换经 `ShowHiddenFilesToggled` 回调写回并保存 `Transfer.ShowHiddenFiles`;设置保存后广播同步所有已打开的文件面板;设置页描述注明两处联动;2026-10-25 起单栏、双栏文件标签的远端栏也在内(此前文件标签不读也不写) |
 | C-05 | P1 | 回滚缓冲行数 | 默认值不一致 | 设置模型默认 50000,SettingsViewModel 默认 10000 | 只保留一个默认值来源,推荐由 `AppSettings` 或默认配置工厂提供 | `AppSettings.cs:19`;`SettingsViewModel.cs:114` | ✅ 已完成:VM 初始值改为取自 `new AppSettings()`,不再自行声明业务默认值 |
@@ -156,6 +156,7 @@
 |---|---|---|---|
 | 常规 | 启动与窗口 | 开机自启动、恢复上次会话、按上次的分屏恢复(`General.RestoreLayoutOnStartup`,默认关)、启动时窗口状态、关闭窗口时最小化到托盘、退出应用前确认 | “退出确认”描述应说明托盘行为;按上次的分屏恢复是恢复会话的从属项,恢复会话关着时置灰(第十六批) |
 | 常规 | 语言 | 界面语言(`Language`,出厂空 = 跟随系统:系统语言不在五种界面语言之列时用英文;设置里选过的语言优先) | 设置页必须同步本地化;下拉首项为「跟随系统」 |
+| 常规 | 按钮顺序 | 使用 macOS 按钮顺序（`General.UseMacOSButtonOrder`，默认关） | 默认确认在左，勾选后取消在左。设置页脚预览，保存后应用到宿主和随附的 AI 插件。恢复默认回到 Windows 顺序。随「常规」分类导入导出。 |
 | 常规 | 行为 | 跟随活动终端标签(`General.FollowActiveTerminalInExplorer`)、启动时折叠分组(`General.CollapseGroupsByDefault`,默认关) | 折叠项只决定**本次运行首次见到**某分组时的初始态;手动展开/折叠在进程内记忆,整树重建不重折 |
 | 常规 | 数据管理 | 导入设置、导出设置、清除最近连接、恢复默认 | 恢复默认必须确认;导出范围必须准确。导出 / 导入按分类勾选,安全审计与网络代理默认不勾(第十七批) |
 | 常规 | 应用更新 | 启动时检查更新、更新频道、自动下载 | 启动时检查更新(R-01)、自动下载更新(R-03,第十九批)已展示,后者只在能原地换版的安装上出现、检查关着时置灰;更新频道仍不展示(R-02) |
@@ -200,6 +201,8 @@
 | Webhook | Webhook URL | 已有条件显示,继续保留 | ✅ 已修复(INPC 后真正生效) |
 | 终端配色方案 | 自定义颜色、ANSI 调色板 | 使用预设时折叠高级编辑;进入自定义后展开 | ⏳ 待处理(随阶段四外观/终端页重组一并做) |
 | 会话日志 | 终端会话日志保留天数 | 父项关闭时隐藏 | ✅ 已实现 |
+
+「常规 → 行为 → SSH 重连时保留终端输出」默认开启，适用于手动和自动重连，因此始终可见。重连成功后，分隔行以 `yyyy-MM-dd HH:mm:ss` 显示本地时间。关闭此项后，下次成功重连会清空该标签的屏幕和回滚历史。
 
 ## 11. 推荐实施顺序
 
@@ -747,3 +750,72 @@ SSH 库早已实现主机证书与 `@cert-authority`([03-key-exchange.md](../ssh
 - **触发器的口径**(`Terminal/Semantics/OutputTriggerScanner`):只对远端输出;只看主屏光标所在的逻辑行,带 OSC 133 提示符标记的不答(2026-10-31 起);自上次回车以来本地有过输入就不答;命中后等对端安静 300 ms;同一行只答一次;冷却推迟不丢、每分钟上限到了暂停一分钟;
   默认不进同步输入频道。细则见交互规格 §5.2.3。
 - **不做的**:录制与日志的遮盖(第十四批)接这张表、让用户加自己的遮盖规则 —— 留在 `feature-plan.md`;多步 expect 对话、变量、按标签 / 标记划作用范围都没做。
+
+### 2026-12-02 第二十四批(本地终端:默认 Shell、启动目录与入口)
+
+本地终端此前一律以 `%USERPROFILE%` 作 `lpCurrentDirectory` 启动,没有配置入口;Git Bash 的 `/etc/profile` 会把它 `cd` 回 `$HOME`,WSL 不带 `--cd` 时继承 Windows 目录落进 `/mnt/c/…`(父目录是 System32 时就是 `/mnt/c/Windows/System32`)。这一批在「设置 → 终端」加「本地终端」一节,只在探测到本地 shell(即 Windows)时显示。
+
+| 设置 | 默认 | 取值 | 备注 |
+| --- | --- | --- | --- |
+| 默认本地 Shell | 自动 | 空 / `pwsh` / `powershell` / `cmd` / `wsl` / `gitbash`(`TerminalBehavior.DefaultLocalShellId`) | 命令面板「打开默认本地终端」用它;本机没装所选项(如从别的机器同步来)时取第一个探测到的,设置页显示为「自动」但不改写配置 |
+| 启动目录 | 空(= 用户主目录) | 绝对路径 / `~` / `~/…` / 相对路径(按主目录)/ `%变量%`(`TerminalBehavior.LocalShellStartupDirectory`) | 作用于 PowerShell 7、Windows PowerShell、CMD、Git Bash;旁边有「浏览」;目录不存在时回退主目录并弹提示,不再因 Win32 267 打不开 |
+| WSL 启动目录 | 空(= 发行版家目录 `~`) | `~` / `~/…` / `/…` / Windows 绝对路径(`TerminalBehavior.WslStartupDirectory`) | 只在装了 WSL 时显示;与上一项分开,因为两边文件系统不同,Linux 家目录(ext4)比 `/mnt/c` 快得多 |
+| 标签栏 + 按钮 | 新建连接 | `connection` / `localShell`(`TerminalBehavior.TabPlusAction`,未知值按 `connection`) | 只改「+」本身;旁边的「▾」不论怎么设都列出全部本地 shell。设成打开默认本地终端时「+」的悬停提示写明开哪个 shell。默认保持新建连接,老用户的肌肉记忆不变 |
+- **消费者**:`LocalShellCatalog.BuildLaunchPlan` → `MainWindowViewModel.AttachLocalShellAsync` → `ConPtyShellStream.Start`,每次打开 / 重开本地标签时读当前设置,保存后下一个标签即生效。「在此处打开本地终端」一类入口传的显式目录压过设置(`TerminalTabViewModel.LocalShellWorkingDirectoryOverride`)。
+- **各 shell 怎么保证目录**:`lpCurrentDirectory` 一律传解析后的目录;pwsh 另加 `-WorkingDirectory`;Git Bash 在子进程环境块里注入 `CHERE_INVOKING=1`(`CREATE_UNICODE_ENVIRONMENT`,其余环境变量原样继承)。
+  WSL:`wsl.exe --cd` 只认恰好 `~`、`/` 开头的 Linux 路径与 Windows 绝对路径,且目标不存在时直接报错退出 —— 所以留空 / `~` 走 `--cd ~`,Windows 目录存在时 `--cd "<目录>"`、不存在回退 `--cd ~` 并提示,
+  Linux 路径(`/…`、`~/…`)走 `--cd ~ -e sh -c "cd -- <路径>; exec \"${SHELL:-/bin/sh}\" -l"`,目录不存在时 sh 打一行错误、终端照样停在家目录可用。路径按 sh 单引号字面量转义。
+- **随设置同步**:三项都在 `TerminalBehavior` 里,随「终端」分类导出 / 导入与云同步。本机路径换台机器可能不存在,这正是回退主目录的另一个用途。
+- **入口**(按设计稿取方案 A + B + D,见 [交互与界面规格](交互与界面规格.md)):标签栏「+」旁的「▾」菜单(新建远程连接 + 各本地 shell,「默认」标记跟「默认本地 Shell」走)、空工作区的「打开本地终端(默认 shell)」与其余 shell 小按钮、双栏文件标签本地栏右键「在此处打开本地终端」。三处都以「默认本地 Shell」解析默认项;本地栏右键传显式目录,压过「启动目录」。
+- **没做的**:按 WSL 发行版分别配置目录、把本地 shell 存成资源管理器里的连接(方案 C)没做;「打开默认本地终端」没有出厂快捷键,可在快捷键页自行绑定的范围以命令面板为准。
+
+### 2026-12-02 第二十五批(本地终端:以管理员身份运行)
+
+Issue #854 要 CMD / PowerShell 的管理员本地终端,又不能像 Windows 11 `sudo` 那样整机打开。实现是每个管理员标签一个经 UAC 提权的宿主进程(`VelaShell.ElevatedPty`),主程序与其它标签保持普通权限;原理见宿主仓库 `src/VelaShell.ElevatedPty/README.md`。这一批在「设置 → 终端 → 本地终端」加一个开关。
+
+| 设置项 | 默认 | 取值 | 说明 |
+| --- | --- | --- | --- |
+| 提供「以管理员身份运行」入口 | 开 | 开 / 关(`TerminalBehavior.ShowElevatedLocalShells`) | 关掉后「▾」菜单的「以管理员身份打开」一节、本地栏右键里的管理员项、命令面板的 `local.<id>.admin` 都不出现。只在本机真能提权时显示这一行 |
+
+- **消费者**:`MainWindowViewModel.ApplyShellPreferences` → `ShowElevatedLocalShells` / `VisibleElevatedLocalShellMenuItems`,并按它登记或撤下 `local.<id>.admin` 命令;设置保存后立即生效,不用重启。
+- **不显示这一行的情况**(`ElevatedShellSupport.GetAvailability()` 不是 `Available`,或者没有可信位置里的 PowerShell / CMD):非 Windows;VelaShell 本身已是管理员;宿主 exe 缺失;组策略禁用。
+- **组策略不是设置项**:`HKLM\SOFTWARE\Policies\VelaShell` 或 `HKCU\SOFTWARE\Policies\VelaShell` 下 DWORD `DisableElevatedLocalShell` ≠ 0 时,入口与这个开关一起消失。它不进设置导出,也不随云同步 —— 企业禁用不能被用户的一份导入文件翻回来。
+- **默认开**:每个管理员标签都要在 UAC 上逐次确认,入口本身不提权;默认本地 Shell 只从普通 shell 里挑,「+」与快捷键永远不会弹 UAC。
+- **随设置同步**:在 `TerminalBehavior` 里,随「终端」分类导出 / 导入与云同步。
+- **没做的**:管理员版本的 WSL / Git Bash(WSL 的提权语义在发行版内部,Git Bash 不在可信位置);管理员 shell 的启动参数(如 `-NoProfile`)可配置。
+
+### 2026-12-03 幽灵补全的 Tab 优先
+
+| 设置 | 默认 | 消费与行为 |
+| --- | --- | --- |
+| Tab优先幽灵补全 | 关 | `TerminalBehavior.TabPrioritizesGhostCompletion`；TerminalSettingsPage → TerminalSettingsApplier → 终端标签页按键处理。开启时单项由 Tab / Shift+Tab 直接填入，多项循环选择并按 Enter 填入；关或无候选时 Tab 原生发送。补全不自动执行。预览/保存对已有终端生效，取消回滚，随终端分类持久化与同步。 |
+
+目录候选独立按需使用当前会话文件系统，缓存一份快照约 5 秒；文件面板隐藏不触发面板刷新，但不禁止用户键入 `cd ` 时的只读补全查询（只读子目录名，不查属主 / 属组、不在对端执行命令）。当前目录未知或来源不可用时回退历史和原生补全。Alt+Enter 为纯命令历史入口。
+
+
+### 2026-12-04 新上传的冲突策略先于续传
+
+新上传先消费 Transfer.ConflictPolicy，再消费 Transfer.ResumeEnabled；目标比源小不能跳过询问、跳过或重命名策略。已确认项目的目标写入许可只保留在运行时并传递给继续／重试，核实失败整份重传不重复询问，不新增设置或持久化字段。新批次独立决定全部覆盖／全部跳过；缺少确认窗口时报错并中止该批次。下载与中转的普通续传规则沿用原有行为。
+
+
+本次功能分支按用户要求将开发版本递增为 0.0.2-dev，AssemblyVersion／FileVersion 为 0.0.2。Debug 的 -dev 构建继续使用调试宿主版本判断插件兼容性，Release 使用实际开发版本；正式发布仍由标签注入版本，本次不创建正式 Release。
+
+### 2026-12-07 文件栏目录同步与开发版本
+
+「终端进入当前目录」现位于复制路径按钮右侧，是一次性动作，不新增设置或持久化字段，也不改变「跟随终端目录」开关。普通 SSH 会话无需配置 Shell 集成，点击直接向所属现有终端发送 `cd` 与一次 Enter，应在命令提示符下使用；全屏程序、已有或未知输入时提示而不发送，已存在的提示符标记继续用于识别忙碌状态。开发版本按用户要求从 0.0.2-dev 递增为 0.0.3-dev，AssemblyVersion／FileVersion 为 0.0.3；沿用 Debug 兼容版本与正式标签注入规则，本次仅提交推送开发版本。
+
+### 2026-12-24 全局 sudo、文件栏运行程序与编辑器自动刷新
+
+**设置 → 终端 → 所有命令以 sudo 身份执行**　默认勾选，适用于支持提权的 SSH 命令。文件栏会取消勾选并隐藏 `S`，保留 ▶。快捷命令、重跑、启动命令和认证后命令会按需添加 `sudo`。在 Bash、Zsh 和 Fish 中，手输的简单命令需要与提示符后的回显一致。切换目录、密码输入、全屏程序和无法可靠识别的脚本不会自动改写。后台命令在可以免交互提权时使用 sudo。SFTP 协议操作仍使用连接账号，插件和 Agent 保留原审批规则。软件不保存 sudo 密码。
+
+关闭全局开关后，可单独勾选文件栏的 `S`，或在「编辑连接 → 终端 → 认证后执行命令」中填写 `sudo -i`，下次连接进入登录 Shell。开启全局开关时无法新增此命令，已有配置保留并跳过。`S` 按已保存连接记忆，临时连接只在当前会话记忆。
+
+`TerminalBehavior.RunCommandsWithSudo` 缺省为 `true`。保存时同步更新已打开的 SSH 终端与缓存面板。单个连接的 `fileRunPreferences` 与临时连接的内存偏好都服从全局开关。全局关闭时保留命令中明确指定的 sudo 及工具安装所需的提权步骤。编辑器的刷新间隔和开关仍只在当前窗口生效。
+
+### 2026-12-24 复制与移动的目标目录记忆
+
+远端「复制到」「移动到」共用目录选择器。目标目录不存在时逐级创建，同目录或遇到重名时确认新名称。本机 SonnetDB 的 `remoteCopyDirectories` 按已保存连接 ID 记录完成选择和改名确认的目标目录，同一连接各面板共用。临时连接按会话记忆。仅浏览、拖动和取消均不更新记录。失效目录按当前浏览目录、根目录回退。读写偏好失败不会阻止传输。目录记忆不随连接导出或云同步。
+
+### 2026-12-24 终端自动重连
+
+`General.MaxRetries` 默认 60 次（设置页 1–100），`General.ReconnectIntervalSeconds` 默认固定 2 秒（1–300）。旧版 3 次、5 秒组合只迁移一次，其他自定义值保留。断线判定后首次立即尝试，后续按固定间隔调度。重连时限为次数乘以间隔，默认 120 秒，包含握手耗时。唤醒与网络恢复不重置本轮，保活、隧道和文件传输重试设置独立。

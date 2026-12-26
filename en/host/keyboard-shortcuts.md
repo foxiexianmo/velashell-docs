@@ -32,7 +32,8 @@ Find the right place by scope, then come back and update the table:
 | Clipboard / paging / key encoding inside the terminal control | `src/VelaShell.Terminal/Input/TerminalKeyRouter.cs`, `src/VelaShell.Terminal/Emulation/InputEncoder.cs` |
 | Terminal mouse gestures (selection, zoom, links) | `src/VelaShell.Terminal/Rendering/VelaTerminalControl.cs` |
 | Search bar (matched against the keymap), completion popup, shared-password list, disconnected-state keys | `src/VelaShell/Views/TerminalTabView.axaml.cs` |
-| Command palette / file manager / process manager / editor / dialogs | each view's own `OnKeyDown` |
+| File pane keyboard shortcuts and mouse side buttons | `src/VelaShell/Views/FilePaneKeys.cs` and the local and remote file pane views |
+| Command palette / process manager / editor / dialogs | each view's own `OnKeyDown` |
 | Esc cancelling a dock drag | `src/VelaShell/Docking/Controls/DockDragController.cs` |
 | Explorer multi-select and dragging | `src/VelaShell/Views/SessionTreeView.axaml.cs` (rules in `src/VelaShell.Presentation/ViewModels/SessionTreeViewModel.cs`) |
 | AI assistant panel | `plugins/VelaShell.Plugin.Ai/Ui/ChatPanelView*.cs` |
@@ -81,7 +82,7 @@ settings**; changed keycaps are shown in the accent color, unbound rows say "Unb
   type that character.
 - Fixed shortcuts cannot be taken: `Ctrl+Shift+C` / `Ctrl+Shift+V` (copy, paste), `Ctrl+C` (interrupt),
   `Ctrl+Shift+Up` / `Ctrl+Shift+Down` (jump between prompts), `Ctrl+Backspace` (delete word), `Ctrl+R` (reconnect),
-  `Alt+Enter` (command completion), `Alt+arrows` (pane focus), `Ctrl+L` (SFTP path bar); on macOS also `Cmd+C` / `Cmd+V`.
+  `Alt+Enter` (command history), `Alt+arrows` (pane focus), `Ctrl+L` (SFTP path bar); on macOS also `Cmd+C` / `Cmd+V`.
 - If another action already has the combination you are asked first: "Replace" leaves that one unbound, "Cancel"
   changes nothing. Resetting a binding whose factory default is currently taken asks the same way.
 - Recording the factory default again counts as no change and leaves no entry.
@@ -130,6 +131,7 @@ exported settings.
 | Toggle Explorer Sidebar | `view.sidebar` | `Ctrl+B` |
 | Toggle File Browser | `tools.files` | `Ctrl+Shift+F` |
 | Tunnel Manager | `tools.tunnel` | `Ctrl+Shift+T` |
+| Command History | `tools.history` | `Ctrl+Shift+H` |
 | Toggle line number &amp; time gutter | `terminal.linegutter` | `Ctrl+Shift+L` |
 | Search Terminal Content (only while a terminal tab has focus) | `search.terminal` | `Ctrl+F` |
 | Clear Screen | `edit.clear` | `Ctrl+Shift+K` |
@@ -175,6 +177,7 @@ exported settings.
 | Toggle Explorer Sidebar | `Ctrl+B` | — |
 | Toggle File Browser | `Ctrl+Shift+F` | — |
 | Tunnel Manager | `Ctrl+Shift+T` | — |
+| Command History | `Ctrl+Shift+H` | — |
 | Toggle line number &amp; time gutter | `Ctrl+Shift+L` | — |
 
 ### Terminal
@@ -210,14 +213,16 @@ exported settings.
 
 | Action | Keys | Applies when |
 | --- | --- | --- |
-| Show Command Completion | `Alt+Enter` | — |
+| Open command history | `Alt+Enter` | One match inserts directly without opening a list |
 | Select the next suggestion | `Down` | Only while the suggestion popup is open |
 | Select the previous suggestion | `Up` | Only while the suggestion popup is open |
 | Insert the selected suggestion | `Enter` | Only while the suggestion popup is open |
-| Dismiss the suggestion popup | `Esc` | Only while the suggestion popup is open |
+| Dismiss the suggestion popup | `Esc` | While the suggestion list or inline ghost text is visible |
 | Dismiss the suggestion popup | `Ctrl+C` | Only while the suggestion popup is open |
 | Dismiss the suggestion popup | `Left Click` | Only while the suggestion popup is open |
-| Fall through to the shell native completion | `Tab` | — |
+| Insert the only ghost suggestion or cycle choices | `Tab` | Tab priority enabled; one match inserts directly |
+| Select the previous suggestion | `Shift+Tab` | Tab priority enabled; one match inserts directly |
+| Fall through to the shell native completion | `Tab` | Tab priority disabled or no candidates |
 | Accept the inline (ghost) suggestion | `Right` | — |
 | Accept the inline (ghost) suggestion | `End` | — |
 
@@ -245,6 +250,7 @@ The shared-password list that pops up against the cursor row when a password pro
 | Add a separate block selection | `Ctrl+Shift+Alt+Drag` | — |
 | Select text despite mouse reporting | `Shift+Drag` | Needed when the app enables mouse reporting |
 | Paste with the right button | `Right Click` | Can be turned off in Settings |
+| Color selected terminal text | `Shift+Right Click` | Select text on one line first |
 | Zoom the terminal font | `Ctrl+Wheel` | — |
 | Scroll the buffer five times faster | `Alt+Wheel` | — |
 | Close Tab | `Tab+Middle Click` | Not on pinned tabs |
@@ -284,11 +290,15 @@ The shared-password list that pops up against the cursor row when a password pro
 | Open the selected folder | `Enter` | — |
 | Refresh the current directory | `F5` | While this pane has focus (not the input field) |
 | Rename the selected entry | `F2` | Only while the list has focus |
+| Confirm rename | `Enter` | While editing a file name inline |
+| Cancel rename | `Esc` | While editing a file name inline |
 | Delete the selected entry (with confirmation) | `Delete` | Only while the list has focus |
 | Clear and collapse the filter box | `Esc` | Only while the filter box has focus |
 | Return from the filter box to the file list | `Enter` | Only while the filter box has focus |
 | Go back to the previous directory | `Alt+←` | While this pane has focus (not the input field) |
 | Go forward to the directory before going back | `Alt+→` | While this pane has focus (not the input field) |
+| Go back to the previous directory | `XButton1` | Mouse side button over the pane, even without focus |
+| Go forward to the directory before going back | `XButton2` | Mouse side button over the pane, even without focus |
 
 ### File Operations
 
@@ -332,4 +342,4 @@ The shared-password list that pops up against the cursor row when a password pro
 | Delete a whole file reference | `Backspace` | — |
 | Commit the session rename | `Enter` | — |
 | Cancel the session rename | `Esc` | — |
-| Close the AI secondary window | `Esc` | — |
+| Close the VelaShell Copilot window | `Esc` | — |

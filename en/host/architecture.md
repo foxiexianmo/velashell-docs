@@ -110,6 +110,8 @@ xterm-256color), each with its own TERM name and Device Attributes reply, live i
 changing the setting only affects new connections — hot-swapping a live session would just
 desynchronise local emulation from the remote capability tier.
 
+On Windows, `VelaShell.ElevatedPty` hosts administrator terminals. It forwards resize requests to ConPTY immediately and remembers the last size requested before the first output. It reapplies that size when output begins because Windows 10 can drop a resize before the shell attaches. Both operations use the same lock so a startup resize cannot override a later request.
+
 ## 3. The remote transport stack
 
 ### SSH / SFTP
@@ -246,9 +248,13 @@ historical `VELASHELL_ZMODEM_TRACE=1` still works) to dump protocol frames.
 
 ## 5. Docking and the window shell
 
-### VelaDock (zero third-party dependencies)
+### Documents and tool windows
 
-It replaced `Dock.Avalonia`; the plan is in [dock-replacement-plan.md](dock-replacement-plan.md).
+VelaDock hosts documents inside a single fixed document area. The outer `ToolWorkspace` uses Dock.Avalonia, Dock.Model.Mvvm and the Fluent theme. Moving or resetting tools reuses the same `DockWorkspaceControl` and its sessions. See [docking design history](dock-replacement-plan.md).
+
+`ToolWorkspace` places a newly opened `transfers` tab in the actual tool group that owns `files`, including floating groups. It defaults to the bottom if no group is available. Existing tools activate or preview in place. A visible tool keeps its layout. `FileTransferViewModel` tracks the queue, progress and open state. A batch requests display once at the start. Row changes, batch settlement and notifications only update data or send messages.
+
+Before switching tabs, `FileBrowserView` captures the originating window for each batch. Low disk space and name conflict prompts use that window even when the tab switch detaches the file view from the visual tree. `FileBrowserViewModel` checks the source, session and owner before queuing uploads. Closing Transfers leaves queued tasks running.
 
 | Layer | Contents |
 | --- | --- |
@@ -256,8 +262,12 @@ It replaced `Dock.Avalonia`; the plan is in [dock-replacement-plan.md](dock-repl
 | `Docking/Controls/` | `DockWorkspaceControl` (renders the split tree as Grid + GridSplitter, **caches views per document**), `DockGroupControl` (tab strip + overflow), `DockTabItem`, `DockDragController` + `DockDropOverlay` (reorder insertion line, cross-group merge, five-zone drag-drop split, Esc cancels) |
 
 Documents *are* the live SSH / local / SFTP sessions; each `TerminalTabView` is cached per document
-and reused across tab switches. **Floating windows are deliberately not implemented** — multi-screen
-needs are served by the five-zone split.
+and reused across tab switches. Documents split within the workspace. Outer tools can float.
+`ToolWorkspace` records the tool and group when a bottom tab is pressed. Dock handles reordering within the strip. Only the pressed tool detaches when the pointer leaves the strip. Header and grip drags move the group.
+
+On Windows, `ToolDrag` captures the pointer on the window where the drag started. Once the drag crosses the threshold, `SplitToWindow` moves the tool or group into a floating window without taking focus. Dragging a floating header reuses the existing window. Both paths move the actual window by the screen-pixel delta without opening a separate drag preview window.
+
+`ToolDropTargets` finds the workspace under the pointer in window stacking order, excluding the moving window. Global guides attach to the workspace and local guides to a tool group or the central document area. The terminal area allows splits on all four sides. Only tool groups accept a center merge. Dock's target controls and manager handle the preview, validation and drop. Releasing away from the guides retains the floating window. Layout writes pause during the drag. Cancellation restores the tab position, split proportions or floating coordinates. The restore button still returns tools to their former group or beside a surviving neighbor while preserving other layout changes.
 
 ### Window shell
 
@@ -282,6 +292,18 @@ so Win11 edge snapping works), double-click toggles maximise, **Win11 Snap Layou
 `MainWindow` WndProc hook on `HTMAXBUTTON`**, and there is a self-drawn 5px edge / 10px corner
 resize grip area (disabled while maximised). On Windows every dialog uses the same borderless mode.
 
+In normal state the Windows main window enables `DWMWA_NCRENDERING_POLICY` and extends a
+one-physical-pixel frame on each edge through `DwmExtendFrameIntoClientArea`, establishing the
+minimum frame for the system shadow. An enabled non-client rendering flag alone is not evidence
+that an external shadow was rendered. Maximized and full-screen windows clear the extension,
+disable that rendering policy and use square corners. `Win32WindowChrome` passes `WM_NCPAINT`
+and `WM_NCACTIVATE` to the default system window procedure, restoring native rendering intercepted
+by Avalonia's `None` decorations. A coalesced update reapplies the appropriate policy after native
+style, rendering-policy or window-state changes. Successful extensions are cached by handle and
+state, and are re-established only after frame/style/composition invalidation or showing the window
+again; ordinary moves and resizes do not recreate the frame repeatedly. The client area stays
+opaque, with no transparent outer inset and no negative margins for a full-window glass effect.
+
 #### Per-platform window frames
 
 A transparent window with a 16px card margin and a self-drawn `VelaShadowWindow` inside that margin
@@ -294,7 +316,7 @@ a square rectangle with no shadow. Each platform therefore uses its own native m
 
 |              | Windows | macOS | Linux, native Wayland | Linux X11 (including fallback from Wayland) |
 |--------------|---------|-------|-----------------------|---------------------------------------------|
-| Main window  | Self-drawn borderless (as above) | `Full` + `ExtendClientAreaToDecorationsHint`: native traffic lights, system corners and shadow; the self-drawn window buttons and resize grips are turned off, and the title bar makes room for the traffic lights on the left (not in full screen) and takes the system title bar height (28pt today) so the traffic lights share its centre line | Self-drawn borderless | Self-drawn borderless |
+| Main window  | Self-drawn borderless + native DWM shadow in normal state, no transparent inset (as above) | `Full` + `ExtendClientAreaToDecorationsHint`: native traffic lights, system corners and shadow; the self-drawn window buttons and resize grips are turned off, and the title bar makes room for the traffic lights on the left (not in full screen) and takes the system title bar height (28pt today) so the traffic lights share its centre line | Self-drawn borderless | Self-drawn borderless |
 | Modal dialog | Transparent window + 16px card margin + self-drawn shadow | `BorderOnly` + extended client area: system corners and shadow, no traffic lights, opaque window | `BorderOnly` + the `VelaWaylandWindowDecorations` decorations theme: Avalonia draws a 16px shadow and a 1px frame, and reports the real window bounds to the compositor through `xdg_surface.set_window_geometry` | Opaque square rectangle |
 | Modeless window | Same as dialogs | `Full` + extended client area: native traffic lights; the self-drawn window buttons are hidden and the title bar makes room on the left | Same as dialogs | Same as dialogs |
 
@@ -444,8 +466,10 @@ guarding each one separately is bound to miss one.
 > in-memory plaintext is in use by the live connection, and encrypting in place turns it into
 > ciphertext. The symptom is "reconnecting suddenly fails authentication".
 
-**Device-local state** (sidebar section collapse, remembered heights) lives in `app_config/state`
+Legacy sidebar dimensions and collapse preferences remain in `app_config/state`. The workspace now restores from the local tool layout.
 and is **excluded from Gist sync**.
+
+When pulling settings from a Gist, `KeepLocalMigrationFlags` combines local and remote migration flags before normalization. If either side has already migrated the fixed reconnect interval, the incoming retry count and interval survive even when they match the old defaults of 3 retries and 5 seconds.
 
 Quick commands load through `IQuickCommandRepository`, which owns v1 SonnetDB and legacy JSON
 migration, backups, schema validation and the Gist-compatible v1/v2 snapshots — the UI and the sync
@@ -460,10 +484,7 @@ Each `QuickCommand.ExecuteAfterSend` (`bool`, default `false`, joesdu/VelaShell#
 These are added fields in the Gist snapshot and the schema stays v2: older clients may ignore them and drop them when saving or pushing again (only preferences are lost, not command bodies; a missing `ExecuteAfterSend` falls back to `false`).
 The field only controls sending one extra Enter, encoded for the terminal's mode, after the sidebar has sent the body: once per target tab, without forwarding it again through sync channels. Variable and multiline confirmation still come first; accepting completion still only inserts text. Turning the switch off does not remove the risk of embedded newlines executing lines without bracketed paste; see [Interaction and UI specs §14.4](interaction-and-ui-specs.md).
 
-Layout templates (synced through the Gist since 2026-10-25) take a different route: they are read and written through `Core/Layouts/LayoutTemplateStore` (a DI singleton shared by the UI and the sync service, with read-modify-write under one lock) in `layout_templates` / `layout_template_tombstones`,
-and neither the UI nor the sync service touches those collections directly. The Gist holds a separate `velashell-layouts.json` with its own `schemaVersion`, merged per template id with tombstones kept for 180 days; the merge rules are in `LayoutTemplateMerge` (a pure function).
-They do not "just add fields" like quick commands because an older client pushing the whole payload back would wipe a new section together with its tombstones, while a separate file is out of its reach. Templates, nodes and tabs carry `JsonExtensionData`, so fields added by newer versions round-trip unchanged;
-local changes raise `Changed` (automatic sync debounces a push on it), and writes from sync raise `SyncApplied` (the manage window reloads on the UI thread without triggering another push).
+`ToolWorkspace` writes the local SonnetDB entry `windowLayout/toolWorkspace.v1` via `IAppDataStore`. Writes coalesce for 450 ms and flush on manual save, reset and exit. The entry contains tool kinds, groups, proportions, selection, auto-hide edges and floating bounds. The optional `Homes` field records tab order, neighboring areas, directions and proportions before floating. Older layouts fall back to default dock positions. Session tools restore positions by tool kind on demand. Hostnames, commands and credentials stay out of this entry. Ordinary session restore runs separately. The client leaves legacy template collections and the Gist file `velashell-layouts.json` untouched.
 
 ### ⚠️ SonnetDB dialect traps
 
@@ -598,12 +619,66 @@ The right way to add a cross-layer service: contract in `Core`, implementation i
 `Infrastructure`, registration in that layer's `*ServiceCollectionExtensions` — **never** a bare
 `new` in the composition root.
 
+## 11. Logging
+
+Application code in the host logs exclusively through `Microsoft.Extensions.Logging`'s `ILogger`: no `Trace.WriteLine` / `Debug.WriteLine`,
+and no feature-specific class that writes its own log file. The entry point is
+[`AppLog`](https://github.com/joesdu/VelaShell/blob/main/src/VelaShell.Core/Logging/AppLog.cs) in `Core` (`Core` depends only on
+`Microsoft.Extensions.Logging.Abstractions`, which ships with the shared framework). On the `Infrastructure` side, `DiagnosticLog`
+wires up **Serilog** (`Serilog` + `Serilog.Extensions.Logging` + `Serilog.Sinks.File`) as the file-writing backend, carrying structured
+message templates, named properties and scopes all the way to the file sinks while keeping the `Serilog` namespace out of application
+code (`Design/UnifiedLoggingTests` enforces both rules).
+
+- **Getting a logger**: put `private static readonly ILogger Log = AppLog.For("SSH");` in the class. Static classes, view models
+  and anything else not built by DI use this form; services built by DI ask for `ILogger<T>` (`AddVelaShellInfrastructure`
+  registers `AppLog.Factory` and `ILogger<>`), whose category is the type name without its namespace.
+- **The category is the bracketed part of the log line** (Serilog's `SourceContext`, such as `SSH`, `Sync`, `Secrets`, `XServer`,
+  `Plugin:<plugin id>`, `PluginHost:<plugin id>`, `RemoteFs:<plugin id>` …), carried over from the `Trace.WriteLine("[SSH] …")`
+  prefixes used before the migration. The diagnostic bundle's redaction recognises the `[SSH] user@host:port closed` line, so do not rename categories casually.
+- **Message templates**: write `Log.LogWarning("Open {Name} failed: {Error}", profile.Name, ex.Message)`, not an interpolated string;
+  when the whole stack trace is wanted, pass the exception first (`Log.LogWarning(ex, "…")`) and the sink puts it on the following lines.
+  The output template uses `{Message:lj}` so string arguments are not wrapped in quotes and redaction regexes continue to match.
+  Log text is mostly English; Chinese text in a diagnostic log is not UI text (`LocalizedKeyUsageTests` skips lines with a `LogXxx(` call).
+- **Levels**: failures, refusals and timeouts are Warning; unhandled exceptions and startup failures are Error; normal lifecycle
+  events are Information; diagnostics on a per-keystroke path (command suggestions) are Debug, guarded by
+  `Log.IsEnabled(LogLevel.Debug)` before the arguments are built.
+- **Logging never throws**: failing providers and sinks are swallowed. A logger can be taken before the Serilog pipeline is
+  attached, and what it writes afterwards still reaches the files.
+
+`DiagnosticLog.Initialize` attaches the Serilog pipeline to `AppLog` at the very start of `Program.Main`, and `DiagnosticLog.CloseAndFlush()`
+flushes and releases the file handles on exit. Within one log directory (`~/.velashell/logs` by default), three sub-loggers split events by
+`SourceContext`, all opened with `shared: true` (so a second process logging a startup/forwarding failure before the single-instance mutex
+does not hit a file lock, and live diagnostic-bundle exports can read concurrently):
+
+| File | Categories | Notes |
+| --- | --- | --- |
+| `velashell-yyyyMMdd.log` | everything except `RemoteEdit` | The diagnostic log. Information and above by default; at most 64 MB per day (`rollOnFileSizeLimit: false`, dropping the rest of the day once the cap is reached). The diagnostic bundle includes it by default |
+| `remote-edit-yyyyMMdd.log` | `RemoteEdit` | External-editing sessions. Full of local and remote file paths, so it stays out of the diagnostic log and goes into the bundle only when ticked; at most 1 MB per day |
+| `startup.log` | `StartupFailure` | Startup and single-instance forwarding failures; these also go into the diagnostic log |
+
+One line per entry: `2026-12-01 10:00:00.123 [07] WRN [SSH] text` (time, managed thread id, three-letter level, category, text),
+with the full exception on the lines below when there is one. With a debugger attached, entries also go to its output window.
+Output that still goes through `Trace` (third-party libraries) is picked up by `TraceToLogListener` under the category `Trace`.
+Old logs and crash reports are pruned after 7 days (Serilog's `retainedFileCountLimit` plus `DiagnosticLog.Prune`).
+
+Two environment variables: `VELASHELL_LOG_LEVEL` (accepting both `.NET` `LogLevel` and Serilog `LogEventLevel` names such as
+`Debug` / `Trace` / `Verbose` / `Warning`) changes the diagnostic log's threshold; `VELASHELL_SUGGEST_DIAG=1` uses Serilog's
+`MinimumLevel.Override("Suggest", Debug)` to open up Debug for command suggestions only (category `Suggest`), written into the
+diagnostic log (it used to be a separate `%TEMP%\velashell-suggest.log`).
+
+Outside this scheme: plugins log through the SDK's `IPluginLogger` (a public contract; on the host side `HostPluginLogger` feeds it
+into `ILogger` and keeps a per-plugin log, see the [plugin process model](../plugins/02-architecture.md)); the isolated plugin host
+process `VelaShell.PluginHost` depends on the SDK only, and its `Trace.WriteLine` output is not collected; the `VelaShell.Ssh` and
+`VelaShell.XServer` libraries do not write the host log, and the host records what they hand back (for example the end-of-connection
+reason from `SshConnection.Completion`, or the X server's `X11ServerOptions.Log` callback); session logs (raw
+terminal output) and transfer records are feature data, not diagnostic logs.
+
 ## Related documents
 
 | Document | Contents |
 | --- | --- |
 | [architecture-design.md](architecture-design.md) | Engineering refactor blueprint (why the layering looks like this) |
-| [dock-replacement-plan.md](dock-replacement-plan.md) | Replacing Dock.Avalonia with VelaDock, and the integration analysis |
+| [Docking design history](dock-replacement-plan.md) | VelaDock documents and Dock.Avalonia tools |
 | [interaction-and-ui-specs.md](interaction-and-ui-specs.md) | Interaction logic and design tokens |
 | [settings-audit.md](settings-audit.md) | Settings audit ledger |
 | [tunnel-feature-planning.md](tunnel-feature-planning.md) · [route-tracing-design.md](route-tracing-design.md) · [message-center-and-feed.md](message-center-and-feed.md) | Per-feature designs |

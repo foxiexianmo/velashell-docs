@@ -377,7 +377,7 @@ sequenceDiagram
 | `HostName` / `Port` / `User` | 目标端点与用户名（`User` 缺省时用调用方给的默认用户名）。`HostName` 里的 `%h` 换成使用者输入的名字、`%%` 换成 `%`（`Host *.prod` 配 `HostName %h.example.com`）；〔历史〕曾经只在 `Match host` 的比对里展开，建连拿字面量 `%h.example.com` 去连。`Port`（以及 `ProxyJump host:port` 里的端口）不是 1–65535 之间的整数时报 `InvalidConfiguration`，说出主机与那个值（`SshHostConfig.Port` 本身交出 22）；〔历史〕曾经原样交给连接参数，抛的是 BCL 的参数异常 |
 | `IdentityFile` | 逐个读取私钥（`~` 与记号展开，见表后 —— 展开好的路径经 `SshHostConfig.ExpandIdentityFiles` 公开，`none` 不算；文件不存在则静默跳过）；加密的私钥向调用方要口令（`PassphraseProvider`），要不到则跳过。**读不出来的一把只跳过它自己**（格式不认识、口令不对、没权限读），并经 `SshConfigConnectOptions.IdentityFileSkipped` 告诉调用方路径与原因。同一次解析里每个文件（按完整路径）只读一次，跳板与目标共用同一个解好的签名器 —— 一次 KDF、一次口令；不跨调用缓存 |
 | `IdentitiesOnly` | 无需额外动作：本库从不自动去 agent 里取钥，用哪些钥完全由凭据清单决定。配置里的密钥排在调用方模板凭据**之前**（与 `ssh` 先试 `IdentityFile` 的行为一致） |
-| `Compression yes` | 算法清单打开 `zlib@openssh.com` |
+| `Compression yes` | 终端配置保持默认的 `Off`。只有在终端配置中显式选择，才会对最终目标启用压缩。中间跳板与独立 SFTP 配置的两个方向都使用 `none`。 |
 | `ServerAliveInterval` / `ServerAliveCountMax` | 保活策略 |
 | `ConnectTimeout` | 连接超时（`SshConnectionOptions.ConnectTimeout`，§2.4）；每个跳板用它自己那台主机的配置 |
 | `UserKnownHostsFile` | 主机密钥策略改用该文件（写了多个路径时只用第一个；`~` 与 `%d` `%u` `%h` `%r` `%%` 照这台主机与用户展开，〔历史〕曾经 `%h` / `%r` 代入空串、所有主机挤进同一个文件）；`none` / `/dev/null` → **不读也不写**任何 `known_hosts`（`KnownHostsPolicy.WithoutFile`：每台主机都当成没见过，接受了也不记）。`StrictHostKeyChecking` 为 `ask` / 缺省且调用方给了策略时，这一项不起作用（见下一行） |
@@ -456,6 +456,7 @@ Windows 上会去读写当前目录里一个叫 `none` 的文件。
 - 〔决策〕**一次读取最多 256 个文件**（含最外层那一份，`MaxIncludedFiles`），用完之后的 `Include` 不再展开、不报错。
   环检测只看当前这条链、深度上限只管「深」：N 个文件互相 `Include dir/*` 时每一条不成环的链都要走一遍，
   展开次数是 N!/(N−k)! 的量级（10 个文件约一千万次）。
+- 每次加载共用 4,096 个候选项的预算，包含路径参数及通配扫描访问的目录项。未能完整扫描的目录跳过，以保留字典序优先级。取消可中断扫描。
 - 〔决策〕**只读普通文件，单个文件最大 1 MiB**（`MaxConfigFileBytes`），超过的整个跳过。**先看大小再打开**：
   设备文件与 FIFO 报的大小是 0，`Include /dev/zero` 会无上限地读下去，打开 FIFO 则一直阻塞到有人往里写 ——
   两种情形取消令牌都管不到；大小为 0 的一律不打开（真正的空文件本来也没有设置）。读的时候仍按上限截住，
@@ -646,3 +647,7 @@ Windows 上的命名管道与 UNC 路径正是在这里出过错（〔历史〕�
 〔历史〕2026-10-31 之前，本库只认双引号、而且只在整个值被双引号括住时才去掉引号，不认单引号与反斜杠：
 `IdentityAgent \\.\pipe\x` 读成 `\\.\pipe\x`，`ssh` 却读成 `\.\pipe\x` —— 宿主把命名管道原样导出，`ssh` 用不了，本库读回来又「没问题」，看不出错；
 `UserKnownHostsFile "C:\a b\kh"` 去掉引号之后又按空格切，只剩 `C:\a`；`Host x "t"` 的第二个模式带着引号；`'a #b'` 里的 `#` 被当成注释。
+
+### BatchMode：不询问用户
+
+依据 [ssh_config(5)](https://man.openbsd.org/ssh_config.5#BatchMode)。目标机与各跳板分别按首个匹配值解析 `BatchMode yes|no`，默认 `no`。`yes` 禁止需要人工回答的回调，包括主机密钥确认、私钥口令、密码更改和键盘交互。不能因为无人确认就放宽主机密钥策略。无需提示的凭据仍可尝试；一把加密钥无法解锁不应阻断后续凭据。无可用凭据时按正常认证失败处理。是否重定向控制台不是此选项的输入。

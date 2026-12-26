@@ -22,8 +22,7 @@ click once** — not "first tell me which tool you are coming from".
   Xshell and WinSCP, only the first one scanned survives. Sessions that collide with one
   **already in** VelaShell are marked as duplicates too and left unticked (the "skip existing"
   switch can be turned off).
-- **One group per source**: imported sessions land in a new group tagged with their source,
-  rather than being mixed into the user's existing groups.
+- Imported sessions carry a source tag. Xshell and WinSCP folders become nested groups under the source group. OpenSSH config entries go directly into their source group.
 - **A result summary**: imported / passwords recovered / skipped.
 
 When a source cannot be detected, its card offers a "browse" entry point — that is how portable
@@ -124,7 +123,7 @@ would import nothing at all.
 | `IdentityAgent` | `AuthMethod.Agent` + the connection's agent endpoint | With no key and no certificate → SSH agent authentication: pointing at the default agent (`SSH_AUTH_SOCK`, or a path equal to the local `SSH_AUTH_SOCK`) → the endpoint stays empty (system default); pointing at another path or named pipe usable on this computer → recorded as the connection's "SSH options → Agent endpoint" (since 2026-10-25; before, not imported); `none` means no agent; an unset `$VARIABLE` or another platform's path (`/run/user/…` on Windows) is not imported and goes into the import notes. With a key / certificate it does not decide the authentication method, but `ForwardAgent yes` forwards exactly this agent (see below). The endpoint is stored only when it is used (agent authentication or forwarding on) |
 | `KexAlgorithms` / `HostKeyAlgorithms` / `Ciphers` / `MACs` | The connection's custom algorithm lists | The `+` / `-` / `^` syntax comes across as written (a connection's custom lists use the ssh_config syntax anyway); names this version does not implement are dropped with a note, and a list that is misspelled, or empty once they are dropped, is not imported |
 | `PubkeyAcceptedAlgorithms` (old name `PubkeyAcceptedKeyTypes`) | Allow legacy algorithms | Still allowing `ssh-rsa` / `ssh-rsa-cert-v01@openssh.com` (a leading `-` does not count, same rule as the library at connect time) → on (in VelaShell only this switch allows SHA-1 RSA signatures; since 2026-10-31); `+` entries in the other three lists that the switch adds anyway are folded into it, so a VelaShell export round-trips unchanged; a preview note when the switch widens categories the file did not ask for (SHA-1 key exchange, host keys, MACs) |
-| `Compression` | Compression | Carried over |
+| `Compression` | Terminal compression | The preview notes that `yes` is ignored. Imported profiles start at `Off`. An old saved compression flag also leaves compression off. Enabling server compression requires explicit confirmation for the target host, port, and selected jump host. |
 | `ForwardAgent` | Agent forwarding | `yes` forwards the agent `IdentityAgent` points at (the system default when it is not set, as in OpenSSH); a path / `$VARIABLE`: the same agent authentication uses, or authentication not through an agent (key / certificate) → carried over with that endpoint; **authentication through an agent while forwarding names a different agent → forwarding is not imported** and goes into the import notes — VelaShell uses one agent per connection, and substituting the authentication one would hand over more keys; another platform's path or an unset variable is not imported |
 | `ForwardX11` | X11 forwarding | Only an explicit `yes` / `no` is taken; unset = no forwarding (VelaShell's default). An unrecognized value is not imported, with a note (since 2026-10-25; before, not imported at all) |
 | `ForwardX11Trusted` | Trusted (`-Y`) | Only an explicit `yes` / `no` is taken; **unset follows VelaShell's default (trusted)**, while OpenSSH treats unset as untrusted — a host with only `ForwardX11 yes` gets a preview note "imported as trusted (-Y) per VelaShell's default; OpenSSH would use untrusted (-X) here", rather than silently translating OpenSSH's default (the rule the maintainers set on 2026-10-25) |
@@ -204,7 +203,7 @@ Unsupported protocols (WebDAV and the like) cannot be ticked and show their orig
 2. Write through `SessionImportWriter` (`Infrastructure/Import/`) — group creation,
    deduplication, password re-encryption, `IdentityFile` → key auth and `ProxyJump` → jump-host
    links all live there, as do the authentication method (certificate / agent) with the certificate path, the protocol options
-   (`Ssh`: algorithm lists, compression, agent forwarding) and forwards → that connection's tunnels (written to the `tunnels`
+   (`Ssh`: algorithm lists, agent forwarding) and forwards → that connection's tunnels (written to the `tunnels`
    collection through `IAppDataStore`)
 3. **Append one line** of DI registration in `InfrastructureServiceCollectionExtensions`
 
@@ -255,6 +254,8 @@ line saying how many were added this way.
 
 ### 7.2 JSON layout
 
+The v1 example below imports each group at the root. Version 2 stores parent links in `parentGroupId`. Exporting a connection includes its ancestor groups and those of its jump hosts. Exporting a group includes its ancestors and its entire subtree, including empty groups. Export All also preserves empty groups. Use JSON to back them up because each CSV row represents a connection.
+
 ```json
 {
   "format": "velashell-sessions",
@@ -281,7 +282,7 @@ line saying how many were added this way.
   checks by reflection that every property is classified (configuration / secret / local state) and fails on
   any new, unclassified one — it guards against a new secret field being exported in plain text unnoticed
 - Per-session terminal overrides (encoding, terminal type, tab color, tab icon `tabIcon`, …) go into the JSON as-is
-  as the `terminal` object; the fixed 15 CSV columns do not include them
+  as the `terminal` object; the standard CSV columns do not include them
 - Never in the plain part: passwords, key passphrases, plugin secrets (they go into `secrets` if exported at all),
   and the last-connected time (local state)
 - A hand-written file may omit `format` and `id`: a `sessions` array is enough, and entries without an `id`
@@ -309,13 +310,14 @@ line saying how many were added this way.
 
 The exported CSV doubles as the template; the header is always:
 
-`id,name,group,protocol,host,port,username,auth,password,private_key,certificate,credential,jump_host,tags,notes`
+`id,name,group,group_path,protocol,host,port,username,auth,password,private_key,certificate,credential,jump_host,tags,notes`
 
 | Column | Value | When empty |
 | --- | --- | --- |
 | `id` | connection id (filled in on export; matches the original exactly when imported back) | a new connection |
 | `name` | display name | the host |
-| `group` | group name | ungrouped |
+| `group` | root-level group name, with any `>` read literally. Used only when the `group_path` column is absent | ungrouped |
+| `group_path` | full path, such as `Projects > A > Production`. Within a name, write `\>` for `>` and `\\` for a backslash | ungrouped, even when `group` has a value |
 | `protocol` | `ssh` / `sftp` / `ftp` (auto) / `ftp-plain` / `ftps` (explicit) / `ftps-implicit` / `plugin:<protocol id>` (an id with a dot may drop the `plugin:`) | `ssh` |
 | `host` | host name or IP, **the only required column**. `user@host:port` and `[v6]:port` are split too, but only when the matching column is empty; a bare IPv6 address is not split, and a `[v6]` without a port just loses its brackets (profiles store the bare address). A user name / port split this way also applies when overwriting an existing connection (even without those columns) | the row is an error |
 | `port` | 1–65535 | SSH / SFTP 22, FTP 21 (implicit FTPS 990); required for plugin protocols |
@@ -372,10 +374,8 @@ The template ships with two example rows using the documentation range 192.0.2.x
   would suggest otherwise); rows with errors cannot be ticked in any mode
 - **The file's ids are kept when possible**: when an id does not clash with a local one it is reused, so moving files
   between two computers that sync through the cloud still shows the same connection to sync rather than a copy
-- **Groups**: by default the file's groups — JSON matches a local group by id, then by name (case-insensitive); CSV by
-  name; when nothing matches the group is created after the existing ones, in file order, reusing the file's group id.
-  "Put into" can pick a local group or "Ungrouped" instead, putting everything there; coming from "Import into this
-  group…" preselects that group. Each preview row shows the group it lands in, and groups to be created are marked "new"
+- **Groups**: the default is to use the groups in the file. The importer maps each parent first. Within that parent, JSON matches by id first, then by case-insensitive name. CSV matches each path segment by name and creates missing groups in order. Two projects can each keep their own Production group.
+  On CSV overwrite, omitting both group columns preserves the current group. An empty `group_path` cell moves the connection to Ungrouped. “Put into” assigns all entries to a chosen group or to Ungrouped. Importing from a group menu preselects that group. The preview shows the destination and marks groups to be created.
 - **Shared credentials** (JSON): one with the same id or name locally is reused and **not overwritten**; only when there
   is none is it created (with its password if unlocked). When the reused local one lacks a password / passphrase (as a
   credential pulled by cloud sync without an end-to-end passphrase does) and the unlocked file has it, the missing items
@@ -419,7 +419,7 @@ blocks that can be pasted straight into `~/.ssh/config`, so the command-line ssh
 - **Socket paths of forwards** (since 2026-10-31): a local side that is a Windows drive path has its `\` turned into `/`; a path containing `:` or `\` is enclosed in brackets as a whole (`LocalForward "[C:/Users/me/my app.sock]" /var/run/docker.sock`) ——
   Win32-OpenSSH accepts only this form; written as-is, `C:/…` gives `Bad forwarding specification` and the whole config is rejected (observations in [`ssh/spec/09-dialing.md`](../ssh/spec/09-dialing.md) §7.4); Unix paths on the server side are written as before.
   A path that would still contain `]` inside the brackets cannot be written, and that forward becomes `# LocalForward  (VelaShell: a socket path contains ']' as well as ':' or '\'; ssh_config cannot write it)`.
-- **What is written**: `HostName` / `Port` / `User` / `IdentityFile` / `CertificateFile` / `ProxyJump` / `Compression` / `IdentityAgent` (agent authentication: the endpoint when one is set, the literal `SSH_AUTH_SOCK` for the system default, so it imports back as agent authentication; since 2026-10-31 — before, the system default wrote nothing and came back as password authentication) /
+- **What is written**: `HostName` / `Port` / `User` / `IdentityFile` / `CertificateFile` / `ProxyJump` / `IdentityAgent` (agent authentication: the endpoint when one is set, the literal `SSH_AUTH_SOCK` for the system default, so it imports back as agent authentication; since 2026-10-31 — before, the system default wrote nothing and came back as password authentication) /
   `ForwardAgent` (with an endpoint set, the endpoint itself rather than yes) / `ForwardX11` and `ForwardX11Trusted` (with X11 on, the trust level is always written, since the defaults differ) /
   `ObscureKeystrokeTiming yes` (**only when on**; off is not written as `no`: the keyword arrived in OpenSSH 9.5 and older versions reject a whole config with an unknown keyword, at the cost that a newer ssh then applies its own default, on) /
   the four algorithm lists (normalised to one comma-joined value with no whitespace or empty items, keeping `+` / `-` / `^`; a list left empty counts as not written —

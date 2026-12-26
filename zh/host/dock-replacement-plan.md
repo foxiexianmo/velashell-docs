@@ -1,8 +1,6 @@
 # Dock.Avalonia 替换方案(VelaDock)
 
-> ✅ **已完成并合并**(2026-07,PR #3 `replacedock`)。VelaDock 现已在主线承载全部停靠/分屏,
-> `Dock.Avalonia` 相关包与许可条目均已移除。以下为原始替换方案,保留作实现记录与设计参考。
-> 落地后的架构见 `docs/architecture.md`「Docking (VelaDock)」与 `plan.md` §5。
+> 以下记录 2026 年 7 月引入 VelaDock 的历史方案。自 2026-12-24 起，VelaDock 继续管理中央文档标签和分屏，Dock.Avalonia 负责外层工具窗口的停靠、浮动和自动隐藏。当前行为见 [交互与界面规格](交互与界面规格.md)，持久化见 [宿主架构](architecture.md)。
 
 > 分支:`replacedock`。目标:用不依赖任何第三方库的轻量 Dock 实现替换 `Dock.Avalonia`
 > (`Dock.Avalonia.Themes.Fluent` / `Dock.Model.ReactiveUI` 12.0.0.2),

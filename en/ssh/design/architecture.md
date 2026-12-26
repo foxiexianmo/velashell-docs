@@ -2,6 +2,7 @@
 
 > Status: **Decided; M0–M5 complete + user-facing connection layer** (2026-09-21). This document sets the direction, architecture and principles.
 > The basis for implementation is not this document but the behaviour specifications under [`spec/`](../spec/) — see discipline #2 in §2.2.
+> The compression examples, benchmarks and `ssh_config` mappings below describe legacy designs. The terminal profile modes and public `WithCompression` API are specified in [the SSH overview, §6.5](../spec/00-overview.md).
 > 中文：[`../../../zh/ssh/design/architecture.md`](../../../zh/ssh/design/architecture.md)
 >
 > Basis: a file-by-file read-through of `Tmds.Ssh` (MIT, 2026-09 snapshot, 28,769 lines) and VelaShell's current SSH stack
@@ -761,7 +762,7 @@ Locally, `scripts/ssh/interop/Start-TestServer.ps1 -X11` brings up the same envi
 
 ### 11.1 Repository shape
 
-A new repository `VelaShellLabs/velashell-ssh`, alongside the VelaShell main repository.
+A new repository `VelaShell/velashell-ssh`, alongside the VelaShell main repository.
 NuGet package name **VelaShell.Ssh (single package)**; the solution has two projects in total (library + tests),
 with internal layering done by folders, see §4.
 TFM: **`net11.0` single target** (no multi-targeting — this saves polyfills, conditional package references and `#if` branches,

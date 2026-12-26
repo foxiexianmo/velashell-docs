@@ -2,10 +2,32 @@
 
 > 给 AI 代理与新加入者的操作约定。**动手之前先读完本文件,以及它指向的文档。**
 
+## 本机工作区约定（用户指定，2026-12-04）
+
+本节适用于本机的 VelaShell 与 velashell-docs 工作区，优先于后文通用的 dev／分支约定。
+
+- 后续改动统一提交并推送到 `feat/continuous-development`，默认推送远端为 `upload-review`。
+- 仅在原始目录 `E:\其他杂项\功能源码\VelaShell` 与 `E:\其他杂项\功能源码\velashell-docs` 操作。
+- 不创建 Git 工作树，也不按任务另建分支；只有用户明确改变此约定时才调整。
+- 测试使用 Debug，按用户要求仅做改动相关的定向检查，不主动执行全量回归；需要交付 Release 时，等定向检查结束后再执行最终 Release 构建。
+
+## 零、红线速查
+
+> 最容易被漏掉的硬规则:动手前逐条对照,提交前再对一遍。细则见后文各节,与后文冲突时以后文为准。
+
+1. **提交信息与 PR 描述不附加 AI 工具署名**:不加 `Co-Authored-By: Claude …`,也不加 `🤖 Generated with Claude Code` 之类的行。
+2. **本仓库是全部文档的落点**:其它仓库改了行为、接口、配置项、命令行、构建流程或版本纪律时,对应文档改动要在这里提 PR,两个 PR 正文互相引用。
+3. **改中文顺手改英文,反之亦然**:`zh/` 与 `en/` 文件一一对应,漏一边两棵树就开始漂。
+4. **站内引用一律相对路径**;只有指向代码仓库里的文件(如宿主的 `DESIGN.md`、`plan.md`)才用绝对 URL。
+5. **新增文件必须挂进索引**(分区 `README.md`、`zh|en/README.md`、仓库首页入口表),提交前检查相对链接可达,不留死链。
+6. **版本横幅不要手改**:`sdk-reference.md`、`cli.md`、`dev-guide.md` 里的版本号由各代码仓库的 `scripts/Set-Version.ps1` 在发版时写入。
+7. **不许用「自研」「自建」(英文 in-house)给东西贴标签**,同义招牌词也不行;直接写名字和具体事实。中英两侧同一条规矩。
+8. **`dev` 上没有未合并的 PR 时,一律直接在 `dev` 提交,并从 `dev` 创建 PR 合并到 `main`**,不要为此另开 `feat/xxx` / `fix/xxx` 分支;PR 描述写明主要改动,以及是否涉及文档(涉及则附文档链接)。
+
 ## 一、开工前必读:velashell-docs
 
 VelaShell 生态的**全部文档**集中在一个仓库:
-**[VelaShellLabs/velashell-docs](https://github.com/VelaShellLabs/velashell-docs)**。
+**[VelaShell/velashell-docs](https://github.com/VelaShell/velashell-docs)**。
 本仓库**不放** `docs/`、`docs-en/` —— 设计手册、开发规范与开发文档都在那边。
 
 **在动任何代码之前**,先把下表中与你要改的部分相关的几篇读掉。跳过这一步直接改,
@@ -13,15 +35,16 @@ VelaShell 生态的**全部文档**集中在一个仓库:
 
 | 位置 | 内容 |
 | --- | --- |
-| [`zh/host/`](https://github.com/VelaShellLabs/velashell-docs/tree/main/zh/host) | 宿主分层架构与依赖方向、工程化重构蓝图、交互与界面规格、快捷键参考、设置项审计,以及 SFTP / FTP / Telnet / 串口 / Redis / S3 / 系统密钥链等可行性调研 |
-| [`zh/plugins/`](https://github.com/VelaShellLabs/velashell-docs/tree/main/zh/plugins) | 插件系统设计蓝图 01–15(进程模型、IPC 协议、权限系统、UI 扩展、威胁模型、路线图)与[进度总览 STATUS](https://github.com/VelaShellLabs/velashell-docs/blob/main/zh/plugins/STATUS.md) |
-| [`zh/sdk/`](https://github.com/VelaShellLabs/velashell-docs/tree/main/zh/sdk) | 插件契约 SDK 参考、SDK 仓库的发版流程 |
-| [`zh/cli/`](https://github.com/VelaShellLabs/velashell-docs/tree/main/zh/cli) | `vela-plugin` 命令行手册、CLI 仓库的发版流程 |
-| [`zh/templates/`](https://github.com/VelaShellLabs/velashell-docs/tree/main/zh/templates) | 插件开发指南、打包与发布、模板仓库的发版流程 |
-| [`zh/ssh/`](https://github.com/VelaShellLabs/velashell-docs/tree/main/zh/ssh) | 宿主的 SSH 库 VelaShell.Ssh:架构与原理(含净室论证)、行为规格 00–09、上手 |
+| [`zh/host/`](https://github.com/VelaShell/velashell-docs/tree/main/zh/host) | 宿主分层架构与依赖方向、工程化重构蓝图、交互与界面规格、快捷键参考、设置项审计,以及 SFTP / FTP / Telnet / 串口 / Redis / S3 / 系统密钥链等可行性调研 |
+| [`zh/plugins/`](https://github.com/VelaShell/velashell-docs/tree/main/zh/plugins) | 插件系统设计蓝图 01–15(进程模型、IPC 协议、权限系统、UI 扩展、威胁模型、路线图)与[进度总览 STATUS](https://github.com/VelaShell/velashell-docs/blob/main/zh/plugins/STATUS.md) |
+| [`zh/sdk/`](https://github.com/VelaShell/velashell-docs/tree/main/zh/sdk) | 插件契约 SDK 参考、SDK 仓库的发版流程 |
+| [`zh/cli/`](https://github.com/VelaShell/velashell-docs/tree/main/zh/cli) | `vela-plugin` 命令行手册、CLI 仓库的发版流程 |
+| [`zh/templates/`](https://github.com/VelaShell/velashell-docs/tree/main/zh/templates) | 插件开发指南、打包与发布、模板仓库的发版流程 |
+| [`zh/ssh/`](https://github.com/VelaShell/velashell-docs/tree/main/zh/ssh) | 宿主的 SSH 库 VelaShell.Ssh:架构与原理(含净室论证)、行为规格 00–09、上手 |
+| [`zh/xserver/`](https://github.com/VelaShell/velashell-docs/tree/main/zh/xserver) | 可嵌入的 X11 服务端库 VelaShell.XServer:架构、里程碑与排障 |
 
-英文镜像在 [`en/`](https://github.com/VelaShellLabs/velashell-docs/tree/main/en),与 `zh/` 同构。
-[仓库首页](https://github.com/VelaShellLabs/velashell-docs)有按「我想做什么」组织的快速入口表。
+英文镜像在 [`en/`](https://github.com/VelaShell/velashell-docs/tree/main/en),与 `zh/` 同构。
+[仓库首页](https://github.com/VelaShell/velashell-docs)有按「我想做什么」组织的快速入口表。
 
 ## 二、涉及文档的改动一律同步到 velashell-docs
 
@@ -53,6 +76,7 @@ zh/            en/
   cli/           cli/         vela-plugin 手册、发版流程
   templates/     templates/   插件开发指南、打包与发布、发版流程
   ssh/           ssh/         宿主的 SSH 库 VelaShell.Ssh 的架构、行为规格与上手
+  xserver/       xserver/     可嵌入的 X11 服务端库 VelaShell.XServer 的架构、里程碑与排障
 ```
 
 `zh/` 与 `en/` **同构**,文件一一对应。中文文件名在 `en/` 里换成对应的英文短横线名
@@ -90,4 +114,5 @@ zh/            en/
 
 ### 提交约束
 
-- **所有提交信息与 PR 描述都不要附加 Claude Code 等 AI 工具的作者信息** —— 不加 `Co-Authored-By: Claude …` 行,也不加 `🤖 Generated with Claude Code` 之类的署名。VelaShellLabs 下所有仓库一致适用。
+- **所有提交信息与 PR 描述都不要附加 Claude Code 等 AI 工具的作者信息** —— 不加 `Co-Authored-By: Claude …` 行,也不加 `🤖 Generated with Claude Code` 之类的署名。VelaShell 下所有仓库一致适用。
+- **`dev` 分支上没有未合并的 PR 时,提交与建 PR 都走 `dev`**:直接在 `dev` 上提交,再从 `dev` 创建 PR 合并到 `main`,无需另开分支来合并。只有 `dev` 上已经有未合并的 PR、需要并行处理另一件独立的事时,才按 `feat/xxx` / `fix/xxx` 另开分支(`xxx` 为简短英文描述,不许用中文)。

@@ -96,6 +96,8 @@ flowchart LR
 各自的 TERM 名与 Device Attributes 应答在 `TerminalType.cs`，默认 xterm-256color。
 TERM 在**连接时**协商，因此改设置只对新连接生效 —— 活动会话热切会造成本地仿真与远端能力档不一致。
 
+Windows 管理员终端由 `VelaShell.ElevatedPty` 托管。宿主收到尺寸调整请求时立即传给 ConPTY，并记住首段输出前最后一次请求的行列数。首段输出到达时再应用一次该尺寸，避免 Windows 10 在 shell 接入前丢失调整。两次操作共用同一把锁，防止启动时的尺寸覆盖后续调整。
+
 ## 3. 远程传输栈
 
 ### SSH / SFTP
@@ -210,9 +212,13 @@ flowchart TD
 
 ## 5. 停靠与窗口壳
 
-### VelaDock（零第三方依赖）
+### 文档与工具窗口
 
-替换了 `Dock.Avalonia`，方案见 [dock-replacement-plan.md](dock-replacement-plan.md)。
+中央文档由 VelaDock 承载，外层 `ToolWorkspace` 使用 Dock.Avalonia、Dock.Model.Mvvm 和 Fluent 主题。唯一的文档区复用现有 `DockWorkspaceControl`，移动或复位工具时不重新创建会话。详见 [停靠设计记录](dock-replacement-plan.md)。
+
+`ToolWorkspace` 将新打开的 `transfers` 放入 `files` 实际所属的工具组，支持浮窗。没有可用组时使用默认底部位置。已打开的传输工具原位激活或预览，已可见时保持布局不变。`FileTransferViewModel` 保存队列、进度和窗口打开状态。批次开始时请求显示一次，行变化、批次结束和通知只更新数据或发送消息。
+
+`FileBrowserView` 在切换标签前为每个批次捕获发起窗口，供空间不足和同名冲突确认共用。标签切换可将文件视图移出可视树。进入上传队列前，`FileBrowserViewModel` 核对来源、会话和窗口有效性。关闭传输工具不会取消已登记的任务。
 
 | 层 | 内容 |
 | --- | --- |
@@ -220,7 +226,11 @@ flowchart TD
 | `Docking/Controls/` | `DockWorkspaceControl`（按树渲染 Grid + GridSplitter，**按文档缓存视图**）、`DockGroupControl`（标签条 + 溢出）、`DockTabItem`、`DockDragController` + `DockDropOverlay`（拖拽重排插入线、跨组并入、五区拖放分屏，Esc 取消） |
 
 文档就是活动的 SSH / 本地 / SFTP 会话，每个 `TerminalTabView` 按文档缓存、跨标签切换复用。
-**浮动窗口按产品决策不实现** —— 多屏需求由五区拖放分屏承担。
+中央文档只在工作区内分屏。外层工具支持浮动。`ToolWorkspace` 在按下底部标签时记录工具实例及原组。标签栏内排序由 Dock 处理，离开标签栏时只拆出按下的工具。顶部标题栏和点阵移动整组。
+
+Windows 上的 `ToolDrag` 由起拖窗口捕获指针。超过拖动阈值后，`SplitToWindow` 将工具或组移入不抢焦点的浮窗。已有浮窗的标题栏直接移动原窗。两条路径都按屏幕像素位移移动实际窗口，不启动额外的拖动预览窗。
+
+`ToolDropTargets` 按窗口层叠顺序查找指针下方的工作区，排除移动中的窗口。全局指示器附着于工作区，局部指示器附着于工具组或中央文档区。终端区允许四边分割，中心合并仅对工具组开放。Dock 的目标控件和管理器负责预览、校验及松手时的停靠。未命中时保留浮窗。拖动期间暂停写入布局，取消时还原标签位置、分割比例或浮窗坐标。浮窗恢复按钮仍按原组和相邻分支逐项插回工具，保留其他布局调整。
 
 ### 窗口壳
 
@@ -240,6 +250,8 @@ macOS 上改用系统外框与原生红绿灯，见下文「各平台的外框�
 **Win11 Snap Layouts 经 `MainWindow` 的 WndProc 钩子处理 `HTMAXBUTTON`**、
 窗口四周 5px + 四角 10px 自绘缩放抓取区（最大化时关闭）。Windows 上全部对话框同为自绘无边框。
 
+Windows 主窗口普通态启用 `DWMWA_NCRENDERING_POLICY` 后，通过 `DwmExtendFrameIntoClientArea` 把四边各 1 个物理像素的框架延伸到客户区，建立可供系统投影的最小边界；非客户区绘制状态启用本身不能作为外侧投影的验收证据。最大化和全屏时清零扩展、关闭该绘制策略并切为直角。`Win32WindowChrome` 把 `WM_NCPAINT` 与 `WM_NCACTIVATE` 交给系统默认窗口过程，补回 Avalonia `None` 外框会拦截的原生绘制。成功的框架扩展按窗口句柄与状态缓存，仅在框架／样式／合成失效或隐藏重显时重新建立；普通移动和缩放不反复重建。客户区保持不透明、不增加透明外边距、不使用负边距的整窗玻璃效果。
+
 #### 各平台的外框
 
 透明窗口 + 卡片 16px 边距 + 在边距里自绘 `VelaShadowWindow` 的写法只在 Windows 上成立：DWM 对无边框透明窗口什么都不加。
@@ -249,7 +261,7 @@ Linux 的合成器只知道整个窗口矩形，会沿它描边、切圆角、�
 
 |            | Windows | macOS | Linux 原生 Wayland | Linux X11（含从 Wayland 回退） |
 |------------|---------|-------|--------------------|-------------------------------|
-| 主窗口     | 自绘无边框（同上） | `Full` + `ExtendClientAreaToDecorationsHint`：原生红绿灯、系统圆角与阴影；自绘的三个窗口按钮与缩放抓取区关闭，标题栏左侧给红绿灯让位（全屏时撤掉）、高度跟系统标题栏一致（当前 28pt），红绿灯与标题同一条中线 | 自绘无边框 | 自绘无边框 |
+| 主窗口     | 自绘无边框 + 普通态 DWM 原生投影，无透明边距（同上） | `Full` + `ExtendClientAreaToDecorationsHint`：原生红绿灯、系统圆角与阴影；自绘的三个窗口按钮与缩放抓取区关闭，标题栏左侧给红绿灯让位（全屏时撤掉）、高度跟系统标题栏一致（当前 28pt），红绿灯与标题同一条中线 | 自绘无边框 | 自绘无边框 |
 | 模态对话框 | 透明窗口 + 卡片 16px 边距 + 自绘阴影 | `BorderOnly` + 扩展客户区：系统圆角与阴影、不显示红绿灯、窗口不透明 | `BorderOnly` + 装饰主题 `VelaWaylandWindowDecorations`：Avalonia 画 16px 阴影与 1px 描边，并经 `xdg_surface.set_window_geometry` 告诉合成器真正的窗口范围 | 不透明直角矩形 |
 | 非模态窗口 | 同对话框 | `Full` + 扩展客户区：原生红绿灯，自绘的窗口按钮隐去、标题栏左侧让位 | 同对话框 | 同对话框 |
 
@@ -364,7 +376,9 @@ graph TD
 > ⚠️ **仓储加密必须写副本，不可原地改传入的 profile** —— 内存里那份明文正被活动连接使用，
 > 原地加密会把它改成密文，表现是「重连突然认证失败」。
 
-**设备本地状态**（侧栏分区折叠、记住的高度）存在 `app_config/state`，**不进 Gist 同步**。
+旧版侧栏高度和折叠记录保留在 `app_config/state`。当前工作区从本机工具布局恢复。
+
+Gist 拉取设置时，`KeepLocalMigrationFlags` 在规整前合并本机与远端的一次性迁移标记。任一方已完成固定重连间隔迁移，就保留传入的重试次数和间隔，即使它们恰好是旧版默认的 3 次、5 秒。
 
 快捷命令经 `IQuickCommandRepository` 装载，它自己负责 v1 SonnetDB 与遗留 JSON 的迁移、
 备份、schema 校验与 Gist 兼容的 v1/v2 快照 —— UI 与同步服务**从不直接碰** SonnetDB 文档。
@@ -375,10 +389,7 @@ graph TD
 这几样在 Gist 快照里同样只是加出来的字段，schema 仍是 v2：旧客户端可能忽略新字段，在保存或再次推送时将其丢掉（只丢偏好，不丢命令正文；`ExecuteAfterSend` 缺失后回到 `false`）。
 该字段只控制侧栏发送正文后按终端模式额外编码一次 Enter，每个目标标签一次、不经同步频道二次转发；变量与多行确认仍先完成，补全接受仍只填入。关闭开关不消除未启用括号粘贴时正文换行带来的逐行执行风险，详见[交互与界面规格 §14.4](交互与界面规格.md)。
 
-布局模板（2026-10-25 起随 Gist 同步）走的是另一条路：经 `Core/Layouts/LayoutTemplateStore`（DI 单例，界面与同步服务共用一个实例，读改写在一把锁里）读写 `layout_templates` / `layout_template_tombstones`，
-界面与同步服务都不直接碰这两个集合。Gist 里单独一个 `velashell-layouts.json`、自带 `schemaVersion`，按模板 Id 合并、墓碑保留 180 天，合并规则在 `LayoutTemplateMerge`（纯函数）。
-之所以不像快捷命令那样「只加字段」：旧客户端整份推回去会抹掉新段连同墓碑，而单独的文件它碰不到。模板、节点、标签三层带 `JsonExtensionData`，更新版本加的字段原样往返；
-本机的增删改报 `Changed`（自动同步据此防抖推送），同步写进来的报 `SyncApplied`（管理窗口回到界面线程重读，不再触发推送）。
+`ToolWorkspace` 通过 `IAppDataStore` 写入本机 SonnetDB 的 `windowLayout/toolWorkspace.v1`。变更后等待 450 ms 合并写入，手动保存、复位和退出时立即提交。记录工具类型、分组、比例、选中项、自动隐藏方向及浮窗几何。可选的 `Homes` 保存浮动前的标签顺序、相邻区域、方向和比例。旧布局缺少该字段时使用默认停靠位置。会话相关工具按类型记忆位置，布局不含主机名、命令和连接凭据。普通会话恢复独立执行。旧版模板集合及 Gist 中的 `velashell-layouts.json` 保留，现行客户端不再读写。
 
 ### ⚠️ SonnetDB 的几处方言坑
 
@@ -495,12 +506,50 @@ sequenceDiagram
 新增一个跨层服务的正确姿势：契约放 `Core`，实现放 `Infrastructure`，
 注册写进该层的 `*ServiceCollectionExtensions`，**不要**在组合根里直接 `new`。
 
+## 11. 日志
+
+宿主业务代码里写日志一律经 `Microsoft.Extensions.Logging` 的 `ILogger`，不用 `Trace.WriteLine` / `Debug.WriteLine`，
+也不为某个功能另写一个写文件的日志类。入口是 `Core` 里的 [`AppLog`](https://github.com/joesdu/VelaShell/blob/main/src/VelaShell.Core/Logging/AppLog.cs)
+（`Core` 只依赖随共享框架自带的 `Microsoft.Extensions.Logging.Abstractions`）；底层落盘管道在 `Infrastructure` 的 `DiagnosticLog` 里由
+**Serilog**（`Serilog` + `Serilog.Extensions.Logging` + `Serilog.Sinks.File`）装配，把结构化消息模板、命名属性与作用域一路送到文件落点，
+而业务层不直接碰 `Serilog` 命名空间（`Design/UnifiedLoggingTests` 守住）。
+
+- **取日志器**：类里放一个 `private static readonly ILogger Log = AppLog.For("SSH");`。静态类、视图模型这类不经 DI 构造的地方都用这种写法；
+  经 DI 构造的服务直接要 `ILogger<T>`（`AddVelaShellInfrastructure` 注册了 `AppLog.Factory` 与 `ILogger<>`），类别取类型名、去掉命名空间。
+- **类别就是日志行里方括号那一段**（Serilog 的 `SourceContext`，如 `SSH`、`Sync`、`Secrets`、`XServer`、`Plugin:<插件 id>`、`PluginHost:<插件 id>`、`RemoteFs:<插件 id>` …），
+  沿用了迁移前 `Trace.WriteLine("[SSH] …")` 的前缀。诊断包的脱敏规则认得 `[SSH] 用户@主机:端口 closed` 这一行，类别名不要随手改。
+- **消息模板**：写 `Log.LogWarning("Open {Name} failed: {Error}", profile.Name, ex.Message)`，不用插值字符串；
+  要整段堆栈时把异常作为第一个参数（`Log.LogWarning(ex, "…")`），落点把它接在下一行。输出模板用 `{Message:lj}` 去掉字符串参数两侧的引号，保证脱敏正则照常匹配。日志行用英文为主，诊断日志里的中文不算界面文案（`LocalizedKeyUsageTests` 放过 `LogXxx(` 所在的行）。
+- **级别**：失败、被拒、超时记 Warning；未处理异常、启动失败记 Error；正常的生命周期事件记 Information；
+  每键都会走到的诊断（命令补全）记 Debug，并且先查 `Log.IsEnabled(LogLevel.Debug)` 再拼实参。
+- **写日志从不抛异常**：提供程序或某个落点出错都吞掉。日志器在诊断日志挂上之前也能取，之后写的照样落盘。
+
+Serilog 管道由 `DiagnosticLog.Initialize` 在 `Program.Main` 最开头挂进 `AppLog`，退出时由 `DiagnosticLog.CloseAndFlush()` 刷盘释放句柄。
+同一个日志目录（默认 `~/.velashell/logs`）里按 `SourceContext` 分出三条子管道，均开 `shared: true`（第二个进程在单实例互斥锁之前写启动失败/转发结果不会撞文件锁，在线导出诊断包也能共享读）：
+
+| 文件 | 收哪些类别 | 说明 |
+| --- | --- | --- |
+| `velashell-yyyyMMdd.log` | 除 `RemoteEdit` 以外全部 | 诊断日志。默认 Information 及以上；每天最多 64 MB（`rollOnFileSizeLimit: false`，超限后当天其余的行丢弃）。诊断包默认收它 |
+| `remote-edit-yyyyMMdd.log` | `RemoteEdit` | 外部编辑会话。满是本机与远端的文件路径，所以不进诊断日志，诊断包里要勾选才收；每天最多 1 MB |
+| `startup.log` | `StartupFailure` | 启动 / 单实例转发失败，同时也进诊断日志 |
+
+每条一行：`2026-12-01 10:00:00.123 [07] WRN [SSH] 正文`（时间、托管线程 id、三个字母的级别、类别、正文），有异常时全文接在下面几行。
+调试器挂着时日志同时进它的输出窗口。仍走 `Trace` 的输出（第三方库）由 `TraceToLogListener` 兜进来，类别 `Trace`。
+旧日志与崩溃记录按 7 天清理（Serilog 的 `retainedFileCountLimit` + `DiagnosticLog.Prune`）。
+
+两个环境变量：`VELASHELL_LOG_LEVEL`（既认 `.NET` 的 `LogLevel` 名也认 Serilog 的 `LogEventLevel` 名，如 `Debug` / `Trace` / `Verbose` / `Warning`）改诊断日志的门槛；
+`VELASHELL_SUGGEST_DIAG=1` 用 Serilog 的 `MinimumLevel.Override("Suggest", Debug)` 只给命令补全（类别 `Suggest`）放开 Debug，写进诊断日志（原先单独写 `%TEMP%\velashell-suggest.log`）。
+
+不在这套里的：插件经 SDK 的 `IPluginLogger` 写（对外契约，宿主侧 `HostPluginLogger` 把它接进 `ILogger`，另落一份按插件的日志，见 [插件进程模型](../plugins/02-architecture.md)）；
+隔离插件宿主进程 `VelaShell.PluginHost` 只依赖 SDK，那里的 `Trace.WriteLine` 不收集；`VelaShell.Ssh` 与 `VelaShell.XServer` 两个库不写宿主日志，由宿主拿到结果后再记（如连接结束原因 `SshConnection.Completion`、X 服务端的 `X11ServerOptions.Log` 回调）；
+会话日志（终端原始输出）与传输记录是功能数据，不是诊断日志。
+
 ## 相关文档
 
 | 文档 | 内容 |
 | --- | --- |
 | [架构设计.md](架构设计.md) | 工程化重构蓝图（为什么这么分层） |
-| [dock-replacement-plan.md](dock-replacement-plan.md) | VelaDock 替换 Dock.Avalonia 的方案与集成面分析 |
+| [停靠设计记录](dock-replacement-plan.md) | VelaDock 文档区与 Dock.Avalonia 工具窗口 |
 | [交互与界面规格.md](交互与界面规格.md) | 交互逻辑与设计令牌 |
 | [settings-audit.md](settings-audit.md) | 设置项审计台账 |
 | [隧道功能规划.md](隧道功能规划.md) · [路由追踪设计.md](路由追踪设计.md) · [消息中心与资讯源.md](消息中心与资讯源.md) | 各功能的详细设计 |

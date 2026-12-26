@@ -84,7 +84,7 @@ link of the package that matches **how VelaShell is installed**, for that versio
 downloaded. The installation kind is read only from the file-system traces the packaging scripts leave — no guessing the
 distribution, and no `dpkg -S` / `rpm -qf` subprocess:
 
-- `APPIMAGE` is set and the app directory is inside the `APPDIR` mount → AppImage (`VelaShell-<version>-<RID>.AppImage`);
+- `APPIMAGE` is set and the app directory is inside the `APPDIR` mount → AppImage (`VelaShell-<version>-<arch>.AppImage`, arch being `x86_64` / `aarch64`);
 - the app directory is `/opt/velashell` and there is a dpkg record (`/var/lib/dpkg/info/velashell.list`, or one with
   `:amd64` / `:arm64`) → deb; no dpkg record but an rpm database (`/var/lib/rpm` or `/usr/lib/sysimage/rpm`) → rpm;
   neither → unknown;
@@ -139,7 +139,7 @@ for this).
 
 ## 3. Feed contract (what the backend publishes)
 
-> **An official implementation now exists**: [velashell-feeds](https://github.com/VelaShellLabs/velashell-feeds),
+> **An official implementation now exists**: [velashell-feeds](https://github.com/VelaShell/velashell-feeds),
 > deployed at <https://feeds.easilynet.top/feed.json>. It aggregates CISA KEV and NVD advisories and
 > ships an admin console for placing announcements and ads (reusing the plugin market's identity
 > service, with an administrator allow-list). Self-hosted feeds are still fine — the format in this
@@ -245,6 +245,16 @@ check runs; if a newer version exists, a message is posted that lands on the Abo
   and the crash notice go first instead of waiting behind it.
 - **Store (MSIX) builds skip it entirely**: the install directory is read-only and updates are managed
   by the Microsoft Store. About can display notes but cannot download/install an update, so no “go to About to update” reminder is posted.
+- **Windows exe installers (since 1.9.6) use the in-app updater as usual**: every release also carries three exe files — `VelaShell-<version>-win-x64-setup.exe` /
+  `-win-arm64-setup.exe` (offline installers with the same content as that version's zip) and `VelaShell-<version>-online-setup.exe` (an online installer that downloads
+  this version's zip for the machine's native architecture, checking the sha256 in this version's `latest.json`). They are for people to download and install and are
+  **not listed in `latest.json`**; the in-app updater still only uses the zip.
+  The installers default to `\VelaShell` on the fixed drive with the most free space (not Program Files), which ordinary users can write to,
+  so an installed copy updates in place just like the portable build; if the user picks a directory they cannot write to (such as Program Files),
+  the writability probe downgrades About to “please download manually”, the same as any read-only directory.
+  An in-app update does not go through the installer, so the version registered in “Programs and Features” stays at the installed version; uninstalling still removes the whole installation directory.
+  The installer scripts live in [VelaShell/velashell-installer](https://github.com/VelaShell/velashell-installer) and are checked out and built by the host's `release.yml` at release time;
+  if that packaging step fails the release still goes out, just without the three exe files.
 
 > This fixed something along the way: `General.CheckUpdatesOnStartup` previously had no consumer
 > anywhere in the repository (settings audit R-01 judged it "the update service is not wired up" and

@@ -47,7 +47,7 @@ sequenceDiagram
         end
     end
 
-    Note over C,S: SUCCESS 之后：<br/>· zlib@openssh.com 开始压缩<br/>· 进入 ssh-connection 服务
+    Note over C,S: SUCCESS 之后进入 ssh-connection 服务
 ```
 
 ---
@@ -409,6 +409,8 @@ agent 协议里 RSA 用哪种 SHA-2 靠 `SSH_AGENT_RSA_SHA2_256` / `SSH_AGENT_RS
 
 ### 4.6 私钥文件
 
+从同一个已打开的文件最多读取 1 MiB 密钥数据，额外探测一个字节以判断是否超限。私钥超限时报告 `KeyFormatInvalid`。直接传入文本时，上限为 1,048,576 个 UTF-16 代码单元。
+
 本地私钥由 `SshPrivateKeyFile.LoadAsync` / `Parse` 读入，按文件头认格式。密钥类型支持 Ed25519、RSA、
 ECDSA P-256/384/521。〔决策〕ECDSA 的曲线**按曲线本身（OID）认**，不按位数：PKCS#8 / SEC1 能装任意曲线，
 secp256k1、brainpoolP256r1 也是 256 位 —— 曾经被标成 `nistp256` 交给服务端，签名验不过，症状只是「不接受这把公钥」。
@@ -711,7 +713,7 @@ sequenceDiagram
 | 扩展 | 用途 |
 | --- | --- |
 | `server-sig-algs` | §4.4 —— 没有它就无法安全选择 RSA 签名算法 |
-| `delay-compression` | 〔决策〕**不实现**。`zlib@openssh.com` 已经解决同一问题 |
+| `delay-compression` | 〔决策〕**不实现**。`zlib@openssh.com` 有自己的延迟启用规则，在 `SSH_MSG_USERAUTH_SUCCESS` 之后，分别对谈成该算法的方向生效（00 §6.5）。 |
 | `no-flow-control` | 〔决策〕**不实现**。我们的窗口管理依赖流控 |
 | `elevation` | 〔决策〕**不实现**（Windows 服务端专用） |
 | `publickey-hostbound@openssh.com` | 〔决策〕**不做**。它为的是 agent 的目的地约束能在**转发出去的**那几跳上核对；第一跳的目的地由会话声明交给 agent（`07-forwarding.md` §7.4），而本库永远是第一跳 —— 经跳板时每一跳也都是本机直接认证 |
