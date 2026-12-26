@@ -110,6 +110,8 @@ xterm-256color), each with its own TERM name and Device Attributes reply, live i
 changing the setting only affects new connections — hot-swapping a live session would just
 desynchronise local emulation from the remote capability tier.
 
+On Windows, `VelaShell.ElevatedPty` hosts administrator terminals. It forwards resize requests to ConPTY immediately and remembers the last size requested before the first output. It reapplies that size when output begins because Windows 10 can drop a resize before the shell attaches. Both operations use the same lock so a startup resize cannot override a later request.
+
 ## 3. The remote transport stack
 
 ### SSH / SFTP
@@ -466,6 +468,8 @@ guarding each one separately is bound to miss one.
 
 Legacy sidebar dimensions and collapse preferences remain in `app_config/state`. The workspace now restores from the local tool layout.
 and is **excluded from Gist sync**.
+
+When pulling settings from a Gist, `KeepLocalMigrationFlags` combines local and remote migration flags before normalization. If either side has already migrated the fixed reconnect interval, the incoming retry count and interval survive even when they match the old defaults of 3 retries and 5 seconds.
 
 Quick commands load through `IQuickCommandRepository`, which owns v1 SonnetDB and legacy JSON
 migration, backups, schema validation and the Gist-compatible v1/v2 snapshots — the UI and the sync

@@ -96,6 +96,8 @@ flowchart LR
 各自的 TERM 名与 Device Attributes 应答在 `TerminalType.cs`，默认 xterm-256color。
 TERM 在**连接时**协商，因此改设置只对新连接生效 —— 活动会话热切会造成本地仿真与远端能力档不一致。
 
+Windows 管理员终端由 `VelaShell.ElevatedPty` 托管。宿主收到尺寸调整请求时立即传给 ConPTY，并记住首段输出前最后一次请求的行列数。首段输出到达时再应用一次该尺寸，避免 Windows 10 在 shell 接入前丢失调整。两次操作共用同一把锁，防止启动时的尺寸覆盖后续调整。
+
 ## 3. 远程传输栈
 
 ### SSH / SFTP
@@ -375,6 +377,8 @@ graph TD
 > 原地加密会把它改成密文，表现是「重连突然认证失败」。
 
 旧版侧栏高度和折叠记录保留在 `app_config/state`。当前工作区从本机工具布局恢复。
+
+Gist 拉取设置时，`KeepLocalMigrationFlags` 在规整前合并本机与远端的一次性迁移标记。任一方已完成固定重连间隔迁移，就保留传入的重试次数和间隔，即使它们恰好是旧版默认的 3 次、5 秒。
 
 快捷命令经 `IQuickCommandRepository` 装载，它自己负责 v1 SonnetDB 与遗留 JSON 的迁移、
 备份、schema 校验与 Gist 兼容的 v1/v2 快照 —— UI 与同步服务**从不直接碰** SonnetDB 文档。
