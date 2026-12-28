@@ -411,6 +411,8 @@ in [settings-audit.md](settings-audit.md), eleventh batch; what users run into a
 
 ## 4C. Tool window layout
 
+Docked, floating and expanded auto-hide tools lay out their toolbars at the available width. Shrink flexible controls such as search and path fields to a usable minimum, then compact supported actions into icons with tooltips. Wrap remaining controls in order and grow the toolbar vertically. A wider pane returns to one row before restoring labels. Each scrollbar appears only on overflow, with a 2px resting thumb that expands on hover. Table headers scroll horizontally with their rows. The header, grip, pin and tool tabs stay outside the scrolling content. Central documents, terminal scrollback and standalone dialogs keep their existing behavior.
+
 Dragging a bottom tab moves only the tool under the pointer at press time. Reorder it within the strip or drag it out to float, join another group or split. The other tabs keep their group and relative order. Drag the top header or dotted grip to move the group. A continuous 1px border separates tool tabs, the empty stretch of the strip and the auto-hide rail.
 
 On Windows, dragging a docked header past the drag threshold or a tab out of its strip immediately floats the tool or group. Dragging a floating header reuses the existing window. The window follows the pointer at 60% opacity and shows the actual tool content without a separate drag label or outline. Groups keep their tab order and selection.
@@ -497,7 +499,7 @@ Rules from Settings → Output Rules (§14.6) whose action is "Auto-answer" send
 
 ### 5.2.4 Command History, Ghost Suggestions, and Native Shell Completion
 
-**Command history tool** — `Ctrl+Shift+H` opens a dockable panel that can also float. The single toolbar contains search, host scope, a failure filter and counts or feedback. Clear all, Copy command and Insert into terminal stay on the right. Use 4px vertical and 8px horizontal padding. In narrow panels keep action icons with tooltips, show counts on the info icon and let the filters and table scroll horizontally independently.
+**Command history tool** — `Ctrl+Shift+H` opens a dockable panel that can also float. The toolbar contains search, host scope, a failure filter and counts or feedback, followed by the right-aligned Clear all, Copy command and Insert into terminal actions. Use 4px vertical and 8px horizontal padding. Shrink the search field first, then compact actions and feedback to icons with tooltips. Wrap the toolbar when necessary. The table scrolls horizontally on its own.
 
 - Group tabs by saved connection ID. Show the connection name, recorded user and host, and matching count. Retain the recorded host if the profile was deleted. Group local terminals by shell name. Put the current connection first and order the rest by recent use. Initially expand only the current group or the most recent group if the current one has no history.
 - Click a parent to expand or collapse it. Show duplicate submissions in reverse submission order with command, time, directory, exit code and duration. Realize child rows on demand. Keep expansion, selected command and scroll position when new entries or exit codes arrive.
