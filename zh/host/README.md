@@ -16,9 +16,11 @@ VelaShell 主程序自身的架构、设计规格与调研记录。English: [`..
 
 ## VS Code 本机 Release 编译
 
-在 VelaShell 工作区按 `Ctrl+Shift+B`，或从「运行任务」选择 `build-release`。该默认构建任务编译宿主及其依赖，使用 `Release`、`win-x64`、`--self-contained true` 和 `-p:SignAssembly=false`，产物保持在 `src/VelaShell/bin/Release/net11.0/win-x64/`，入口为 `VelaShell.exe`。`VelaDevAppDir` 将本次 AI 插件镜像到同一目录。原有 `build` 任务继续供调试启动使用。
+在 VelaShell 工作区按 `Ctrl+Shift+B` 运行默认任务 `build-release`。它保留 Release 优化、源码生成器和 Avalonia XAML 编译，跳过构建时的 Roslyn 分析器、Source Link 生成和未跟踪源码嵌入。这样只变更 Git 提交号时，Source Link 不会触发所有项目重编。需要分析器诊断或完整的源码映射时，从「运行任务」选择 `build-release-checked`。调试启动仍用 `build`。
 
-Windows 任务使用本机已安装的 `%LOCALAPPDATA%/Microsoft/dotnet11/dotnet.exe`（.NET 11 SDK），避免 PATH 中的 .NET 10 SDK 无法构建 `net11.0`。此任务仅生成未签名的本机编译产物，不创建正式 Release，也不运行全量测试。
+两个任务都用 MSBuild 静态图并行构建宿主依赖和 AI 插件。类库不按运行时标识符重复编译。NuGet 仍自动还原，`MSBuildProjectExtensionsPath` 将还原结果放在各项目的 `obj/Release/`，与 Debug 隔开。第一次运行会生成这份缓存。
+
+在 Windows 上，两者均调用 `%LOCALAPPDATA%/Microsoft/dotnet11/dotnet.exe`（.NET 11 SDK），使用 `Release`、`win-x64`、`--self-contained true` 和 `-p:SignAssembly=false`。入口为 `src/VelaShell/bin/Release/net11.0/win-x64/VelaShell.exe`，`VelaDevAppDir` 将 AI 插件镜像到同一应用目录。两个任务都不创建正式 Release，也不运行测试。
 
 ## 可选的 X 窗口截图编码器
 

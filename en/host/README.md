@@ -17,9 +17,11 @@ Architecture, design specs and research for the VelaShell main application.
 
 ## Local Release build in VS Code
 
-Press `Ctrl+Shift+B` in the VelaShell workspace, or select `build-release` from Run Task. This default build task compiles the host and its dependencies using `Release`, `win-x64`, `--self-contained true` and `-p:SignAssembly=false`. Output stays in `src/VelaShell/bin/Release/net11.0/win-x64/`, with `VelaShell.exe` as the entry point. `VelaDevAppDir` mirrors the current AI plugin into the same directory. The existing `build` task remains available for debugging.
+Press `Ctrl+Shift+B` in the VelaShell workspace to run the default `build-release` task. It keeps Release optimizations, source generators and Avalonia XAML compilation, but skips build-time Roslyn analyzers, Source Link generation and embedding untracked sources. A change to the Git revision alone no longer triggers a rebuild through Source Link. For analyzer diagnostics or full source mapping, select `build-release-checked` from Run Task. Use `build` for debugging.
 
-On Windows, the task uses the locally installed `%LOCALAPPDATA%/Microsoft/dotnet11/dotnet.exe` (.NET 11 SDK), avoiding the .NET 10 SDK on PATH, which cannot build `net11.0`. It produces an unsigned local build without creating an official Release or running the full test suite.
+Both tasks use the MSBuild static graph to build host dependencies and the AI plugin in parallel. Libraries build once without a separate runtime-specific copy. NuGet still restores automatically. `MSBuildProjectExtensionsPath` keeps restore results in each project's `obj/Release/`, separate from Debug. The first run populates this cache.
+
+On Windows, both tasks use `%LOCALAPPDATA%/Microsoft/dotnet11/dotnet.exe` (.NET 11 SDK) with `Release`, `win-x64`, `--self-contained true` and `-p:SignAssembly=false`. The entry point is `src/VelaShell/bin/Release/net11.0/win-x64/VelaShell.exe`. `VelaDevAppDir` mirrors the AI plugin into the same application directory. Neither task creates an official Release or runs tests.
 
 ## Optional X window screenshot encoder
 
