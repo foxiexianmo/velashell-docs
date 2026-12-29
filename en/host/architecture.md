@@ -488,6 +488,8 @@ The field only controls sending one extra Enter, encoded for the terminal's mode
 
 `ToolWorkspace` writes the local SonnetDB entry `windowLayout/toolWorkspace.v1` via `IAppDataStore`. Writes coalesce for 450 ms and flush on manual save, reset and exit. The entry contains tool kinds, groups, proportions, selection, auto-hide edges and floating bounds. The optional `Homes` field records tab order, neighboring areas, directions and proportions before floating. Older layouts fall back to default dock positions. Stable identifiers `files`, `processes`, `monitor`, `trace` and `search` allow offline restore. Older entries with only `Positions` reuse that location the next time the tool opens. Session IDs, hostnames, search terms, commands and credentials stay out of this entry. Ordinary session restore runs separately. The client leaves legacy template collections and the Gist file `velashell-layouts.json` untouched.
 
+Table widths are independent of docking. In the local `windowLayout` collection, `columns.<tableKey>` maps stable column keys to the widths the user adjusted in logical pixels. Remote file panes continue to use `filePanes.ColumnWidths`, adding `modified` while preserving the split ratio and existing widths. The AI model list uses `layout.modelColumns` in plugin storage. Writes occur when a drag ends or a double-click fits a column. Records contain no row data, commands or connection identifiers.
+
 ### ⚠️ SonnetDB dialect traps
 
 | Trap | Notes |

@@ -421,6 +421,13 @@ Each main window has one instance of each tool. While connecting, after failure 
 
 Docked, floating and expanded auto-hide tools lay out their toolbars at the available width. Shrink flexible controls such as search and path fields to a usable minimum, then compact supported actions into icons with tooltips. Wrap remaining controls in order and grow the toolbar vertically. A wider pane returns to one row before restoring labels. Each scrollbar appears only on overflow, with a 2px resting thumb that expands on hover. Table headers scroll horizontally with their rows. The header, grip, pin and tool tabs stay outside the scrolling content. Central documents, terminal scrollback and standalone dialogs keep their existing behavior.
 
+**Table column widths**
+
+- Resizing applies to Command History, Channel Manager, Task Manager, Trace Route, the five Resource Monitor detail tables, local and remote file panes, the local file picker, directory sync preview, Audit Log, session health checks, SSH connection channels, key management, shared credentials and the built-in AI model list.
+- Drag the right edge of any heading, including the last, to resize that column independently. Double-click the divider to fit the heading and current data, including rows outside the viewport. Command History includes matching commands in collapsed groups. Sorting, context menus and row actions retain their existing gestures. Unlabelled selection cells, drag handles and row actions keep their original widths.
+- The header and rows share a horizontal scrollbar. The list scrolls vertically on its own. Icon view and the sync watch log retain their layouts. Tools that need a compatible terminal disable the header with the rest of the content until a connection is available.
+- Widths are stored locally per table and restored on reopen or restart. Untouched columns keep their default sizing. See [host architecture](architecture.md) for storage details.
+
 Dragging a bottom tab moves only the tool under the pointer at press time. Reorder it within the strip or drag it out to float, join another group or split. The other tabs keep their group and relative order. Drag the top header or dotted grip to move the group. A continuous 1px border separates tool tabs, the empty stretch of the strip and the auto-hide rail.
 
 On Windows, dragging a docked header past the drag threshold or a tab out of its strip immediately floats the tool or group. Dragging a floating header reuses the existing window. The window follows the pointer at 60% opacity and shows the actual tool content without a separate drag label or outline. Groups keep their tab order and selection.

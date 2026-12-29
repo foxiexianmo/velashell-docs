@@ -393,6 +393,8 @@ Gist 拉取设置时，`KeepLocalMigrationFlags` 在规整前合并本机与远�
 
 `ToolWorkspace` 通过 `IAppDataStore` 写入本机 SonnetDB 的 `windowLayout/toolWorkspace.v1`。变更后等待 450 ms 合并写入，手动保存、复位和退出时立即提交。记录工具类型、分组、比例、选中项、自动隐藏方向及浮窗几何。可选的 `Homes` 保存浮动前的标签顺序、相邻区域、方向和比例。旧布局缺少该字段时使用默认停靠位置。文件、进程、资源监控、路由追踪和终端查找使用固定标识 `files`、`processes`、`monitor`、`trace`、`search`，可离线恢复。旧版只有 `Positions` 的工具在下次打开时复用原位置。布局不保存会话 ID、主机名、搜索词、命令和凭据。普通会话恢复独立执行。旧版模板集合及 Gist 中的 `velashell-layouts.json` 保留，现行客户端不再读写。
 
+表格列宽独立于停靠布局。宿主在本机 `windowLayout` 集合的 `columns.<tableKey>` 中按稳定列键保存用户调整过的逻辑像素宽度。远端文件栏继续使用 `filePanes.ColumnWidths`，新增 `modified` 键，保留分栏比例和旧列宽。AI 模型列表通过插件存储使用 `layout.modelColumns`。拖动结束或双击适配后才写入，记录不包含行内容、命令或连接标识。
+
 ### ⚠️ SonnetDB 的几处方言坑
 
 | 坑 | 说明 |
