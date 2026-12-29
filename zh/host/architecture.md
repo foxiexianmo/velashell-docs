@@ -216,6 +216,8 @@ flowchart TD
 
 中央文档由 VelaDock 承载，外层 `ToolWorkspace` 使用 Dock.Avalonia、Dock.Model.Mvvm 和 Fluent 主题。唯一的文档区复用现有 `DockWorkspaceControl`，移动或复位工具时不重新创建会话。详见 [停靠设计记录](dock-replacement-plan.md)。
 
+`ToolWorkspace` 管理工具显隐。`MainWindowViewModel` 跟踪活动终端、连接状态和会话 ID。变更时在原工具内替换数据上下文，取消旧采样并拒绝过期结果。终端查找直接绑定活动终端缓冲区。文件面板仍按会话缓存，停靠开关统一由工作区传给当前面板。`TerminalBehavior.AutoOpenFileBrowser` 只初始化首次和复位布局，保存设置、连接及断开都不重排现有工具。
+
 `ToolWorkspace` 将新打开的 `transfers` 放入 `files` 实际所属的工具组，支持浮窗。没有可用组时使用默认底部位置。已打开的传输工具原位激活或预览，已可见时保持布局不变。`FileTransferViewModel` 保存队列、进度和窗口打开状态。批次开始时请求显示一次，行变化、批次结束和通知只更新数据或发送消息。
 
 `FileBrowserView` 在切换标签前为每个批次捕获发起窗口，供空间不足和同名冲突确认共用。标签切换可将文件视图移出可视树。进入上传队列前，`FileBrowserViewModel` 核对来源、会话和窗口有效性。关闭传输工具不会取消已登记的任务。
@@ -389,7 +391,7 @@ Gist 拉取设置时，`KeepLocalMigrationFlags` 在规整前合并本机与远�
 这几样在 Gist 快照里同样只是加出来的字段，schema 仍是 v2：旧客户端可能忽略新字段，在保存或再次推送时将其丢掉（只丢偏好，不丢命令正文；`ExecuteAfterSend` 缺失后回到 `false`）。
 该字段只控制侧栏发送正文后按终端模式额外编码一次 Enter，每个目标标签一次、不经同步频道二次转发；变量与多行确认仍先完成，补全接受仍只填入。关闭开关不消除未启用括号粘贴时正文换行带来的逐行执行风险，详见[交互与界面规格 §14.4](交互与界面规格.md)。
 
-`ToolWorkspace` 通过 `IAppDataStore` 写入本机 SonnetDB 的 `windowLayout/toolWorkspace.v1`。变更后等待 450 ms 合并写入，手动保存、复位和退出时立即提交。记录工具类型、分组、比例、选中项、自动隐藏方向及浮窗几何。可选的 `Homes` 保存浮动前的标签顺序、相邻区域、方向和比例。旧布局缺少该字段时使用默认停靠位置。会话相关工具按类型记忆位置，布局不含主机名、命令和连接凭据。普通会话恢复独立执行。旧版模板集合及 Gist 中的 `velashell-layouts.json` 保留，现行客户端不再读写。
+`ToolWorkspace` 通过 `IAppDataStore` 写入本机 SonnetDB 的 `windowLayout/toolWorkspace.v1`。变更后等待 450 ms 合并写入，手动保存、复位和退出时立即提交。记录工具类型、分组、比例、选中项、自动隐藏方向及浮窗几何。可选的 `Homes` 保存浮动前的标签顺序、相邻区域、方向和比例。旧布局缺少该字段时使用默认停靠位置。文件、进程、资源监控、路由追踪和终端查找使用固定标识 `files`、`processes`、`monitor`、`trace`、`search`，可离线恢复。旧版只有 `Positions` 的工具在下次打开时复用原位置。布局不保存会话 ID、主机名、搜索词、命令和凭据。普通会话恢复独立执行。旧版模板集合及 Gist 中的 `velashell-layouts.json` 保留，现行客户端不再读写。
 
 ### ⚠️ SonnetDB 的几处方言坑
 

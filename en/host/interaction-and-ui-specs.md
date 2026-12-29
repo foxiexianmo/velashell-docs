@@ -82,7 +82,7 @@ Terminal ANSI palette: `term-red/green/yellow/blue/magenta/cyan/white` = `#FF6B6
 
 The window starts at 1440×900 with an 800×500 minimum. The title bar defaults to 28px and holds the logo, menus, drag area, version and window controls. The status bar stays at the bottom. The locked screen keeps window controls available and defers restoring the tools until unlock.
 
-The central area retains terminal tabs, file and plugin documents and splits. The left 21% contains Explorer above Quick Commands and Recent Connections. The SSH file browser starts in the lower 38% of the central area when available and open. AI chat uses a tool window. Closing the tool keeps the plugin chat content.
+The central area retains terminal tabs, file and plugin documents and splits. The left 21% contains Explorer above Quick Commands and Recent Connections. When shown in the default layout, the SSH file manager takes the lower 38% of the central area. AI chat uses a tool window. Closing the tool keeps the plugin chat content.
 - **Main-window title version**: The title bar and the system window title both use `VelaShell - <version>`, for example `VelaShell - 0.0.4-dev`. Read the actual build version and retain development/prerelease suffixes; exclude the internal Debug plugin-compatibility placeholder.
 - **Dialog and standalone-window frames differ per platform** (every dialog, plus the standalone windows — task manager, resource monitor, route trace, directory sync, plugin manager, plugin panels, recording player, remote editor — including isolated plugins' windows): on Windows all dialogs and standalone windows share a window-template shadow underlay (corner radius 8, 1px border and a `VelaShadowWindow` shadow in a 16px transparent margin), outside the content's rounded clip; maximized and full-screen windows hide the shadow; the main window does not use this layer and stays opaque with no transparent margin, using native DWM shadows and rounded corners in normal state and hiding them when maximized or full-screen; native style updates or showing the window again from the tray restore the corresponding appearance (snapped windows leave no gaps and its outer edge is the resize edge), and isolated-plugin windows follow the same separate-layer rule; on macOS the system draws the corners, border and shadow around an opaque window — dialogs show no traffic lights, standalone windows use them in place of the self-drawn window buttons; on native Linux Wayland Avalonia's decorations layer draws the shadow and border, and the compositor treats the card edge as the window edge; on Linux X11 it is an opaque square rectangle. The visible card is the same size on every platform; a maximised or full-screen standalone window fills the screen with square corners.
 - Standalone windows such as SSH connection information retain their individual window keys. Docked tools use the layout in §4C.
@@ -411,6 +411,14 @@ in [settings-audit.md](settings-audit.md), eleventh batch; what users run into a
 
 ## 4C. Tool window layout
 
+**Arrange tools before connecting.** Choose **View → SFTP File Manager** or **Edit → Find in Terminal**. The **Tools** menu offers **Task Manager**, **System Resources** and **Route trace**. A menu check indicates an open tool, including background tabs and auto-hidden tools. Command History and Channel Manager remain available through Terminal. Password entry, Break, output export and independent dialogs such as connection information and diagnostics retain their existing requirements.
+
+Each main window has one instance of each tool. While connecting, after failure or disconnection, or when the current document lacks the required capability, clear the host label and session data. Keep disabled controls and headers visible. Titles, tabs, dragging, pinning, floating, restoring and closing remain available. A connection or a new active terminal updates content in place. Preserve open state, group, selection, proportions, floating bounds, auto-hide and input focus.
+
+- Files, processes and resource monitoring load when SSH is available. Cache directories by live session. Disconnection stops sampling and file access for that session.
+- Route trace follows the connected host. Explicitly opening a new tool while connected starts a trace. Layout restore, terminal switches and reconnection only populate the target and wait for Start. Switching stops the previous trace.
+- **Show file manager in the default layout** applies only on first use or reset. Saved layouts take priority. A tool closed manually stays closed.
+
 Docked, floating and expanded auto-hide tools lay out their toolbars at the available width. Shrink flexible controls such as search and path fields to a usable minimum, then compact supported actions into icons with tooltips. Wrap remaining controls in order and grow the toolbar vertically. A wider pane returns to one row before restoring labels. Each scrollbar appears only on overflow, with a 2px resting thumb that expands on hover. Table headers scroll horizontally with their rows. The header, grip, pin and tool tabs stay outside the scrolling content. Central documents, terminal scrollback and standalone dialogs keep their existing behavior.
 
 Dragging a bottom tab moves only the tool under the pointer at press time. Reorder it within the strip or drag it out to float, join another group or split. The other tabs keep their group and relative order. Drag the top header or dotted grip to move the group. A continuous 1px border separates tool tabs, the empty stretch of the strip and the auto-hide rail.
@@ -518,7 +526,7 @@ Asynchronous queries validate input generation and prefix. Old results cannot re
 
 ### 5.3 In-Terminal Search Bar
 
-- Triggered by the menu bar `search` button (§4A.2) or Ctrl+F. A search field slides in from the top of the terminal: input + previous/next + match count + close. Matches are highlighted and Enter jumps to the next match.
+- Choose Edit → Find in Terminal or press Ctrl+F in a terminal to open the dockable search bar. Search works with connected local and remote terminals. Enter moves to the next match, Shift+Enter to the previous one, and Esc closes the tool. Switching or disconnecting clears the query, count and highlights.
 
 ---
 
@@ -606,8 +614,8 @@ Asynchronous queries validate input generation and prefix. Old results cannot re
       two cases: when the panel it belongs to is torn down — an SFTP document tab (single or dual pane) or a terminal tab
       closes, finishing the last upload before SFTP / SSH is disconnected (waiting up to 2 minutes; terminal tabs since
       2026-10-25 — before, sessions opened from the terminal side panel's file browser had no such exit and stayed until the
-      app exited); when the terminal drops (including the automatic reconnect that follows), its side panel is torn down and its editing
-      sessions end with it, but **no copy is deleted** (since 2026-10-31; before, clean copies were deleted silently while the
+      app exited); when the terminal drops (including the automatic reconnect that follows), the file tool stays open and releases its session binding. The associated editing
+      sessions end, but **no copy is deleted** (since 2026-10-31; before, clean copies were deleted silently while the
       editor still had them open): watching stops, anything not uploaded is kept as a draft, clean copies keep their clean
       marker (swept by the 7-day rule below, or listed as a draft on the next start if edited afterwards), and each ended
       session shows a toast “The connection dropped, so editing X has ended: later saves will not be uploaded. The local copy

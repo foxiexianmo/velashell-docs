@@ -169,12 +169,9 @@ public interface ITraceRouteService
 
 ## 7. UI Design
 
-**Entry points**: two locations, using the same registered command, `tools.trace`.
+**Tools → Route trace** and the Command Palette share `tools.trace`. Each main window has one dockable trace tool that can be positioned offline. Without a connected terminal providing a host address, clear the target and results and disable the content. Explicitly opening a new tool with a host starts a probe. Restoring the layout, connecting, switching or reconnecting only fills in the target and waits for Start. A terminal change cancels the previous trace.
 
-1. Add an icon to the title-bar function area (`Icon.route` is already occupied by tunnels, so add `Icon.milestone`). The target defaults to the currently focused session. It remains available under a local terminal tab, where the target can be entered manually; under an SFTP tab, it traces the host of the current session.
-2. Add a "Link tracing" step to the connection diagnostics center (design RGXg1), alongside the existing four checks. When a connection cannot be established, this step can directly show which hop is broken.
-
-**Window layout**: an independent modeless window, aligned with the task manager specification, with a custom-drawn title bar, resizable dimensions, and an opaque background:
+The original sketch follows. See [Interaction and UI specifications](interaction-and-ui-specs.md) for current docking behavior.
 
 ```
 ┌ Link Tracing — Production Database ─────────────────── ✕ ┐
@@ -216,7 +213,7 @@ No telemetry is reported. Trace results remain on the user's local machine, and 
 
 - `Core/Diagnostics/TraceRoute.cs`: incremental `TraceHop` statistics (Loss/Last/Best/Worst/Avg/StdDev/Jitter, capped at the latest 60 samples), and `TraceAnalysis.ApplyVerdicts` implementing the three verdict rules from §2.
 - `Infrastructure/Diagnostics/PingTraceRouteService.cs`: ICMP + incrementing TTL, an in-round concurrency limit of 8, convergence pruning after the target is reached, PTR reverse lookup with a 2s timeout and in-process cache, and a first-round TTL effectiveness self-check, the Linux fallback trap from §4.1.
-- UI: a `map-pinned` title-bar button, next to the SFTP file manager with the same enablement conditions. The panel and file manager **share the bottom panel area and are mutually exclusive**. When opened, the target is filled automatically with the current session host.
+- The early version had a title-bar entry and shared the lower panel area with the file browser. See section 7 for current behavior.
 - Eight verdict/statistics unit tests plus real-device end-to-end verification. rDNS, rate-limited hops, and packet-loss hop verdicts are all correct.
 
 **Windows verification**: TTL probing works without administrator privileges, and `Ping` + `PingOptions(ttl, dontFragment)` behaves as expected.
