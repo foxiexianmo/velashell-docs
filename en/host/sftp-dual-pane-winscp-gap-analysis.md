@@ -122,7 +122,7 @@ These are **not "not implemented"; they are "implemented but not connected"**. U
 
 | WinSCP capability | VelaShell | Description |
 |---|---|---|
-| Built-in editor + automatic upload on save | ✅ Edit up to 5 MiB, preview the tail of larger text files read-only | **Syntax highlighting added on 2026-07-22**, see the next section |
+| Built-in editor + automatic upload on save | ✅ Edit directly up to 5 MiB. Larger text files open at the tail with a **Load full file and edit** option | Full editing of large files uses plain text, disables automatic refresh and checks for remote changes before saving |
 | External editor | ✅ Implemented | A1 fixed |
 | **File preview pane** | ❌ None | |
 
