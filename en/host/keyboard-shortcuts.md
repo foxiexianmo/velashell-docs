@@ -45,8 +45,8 @@ also use Win / Cmd (`Meta`).
 
 On macOS the terminal also has a set of **fixed** Command aliases (`KeyboardShortcutService`): `Cmd+C` / `Cmd+V` to copy and
 paste, `Cmd+T` / `Cmd+W` / `Cmd+,` for new tab, close tab and Settings. They do not follow your changes, and `Cmd+C` /
-`Cmd+V` cannot be taken by a custom binding. `Ctrl+C` keeps its "send interrupt" meaning on all three platforms and is
-never stolen by copy.
+`Cmd+V` cannot be taken by a custom binding. In the terminal, `Ctrl+C` still sends an interrupt.
+File copying only handles this shortcut when a file list has focus.
 
 ## Reading the table
 
@@ -80,7 +80,7 @@ settings**; changed keycaps are shown in the accent color, unbound rows say "Unb
 
 - It needs `Ctrl` or `Alt` (or Win / Cmd); without a modifier only `F1`–`F24` are allowed — otherwise you could no longer
   type that character.
-- Fixed shortcuts cannot be taken: `Ctrl+Shift+C` / `Ctrl+Shift+V` (copy, paste), `Ctrl+C` (interrupt),
+- Fixed shortcuts cannot be taken: `Ctrl+Shift+C` / `Ctrl+Shift+V` (copy, paste), `Ctrl+C` (terminal interrupt or file list copy), `Ctrl+V` (file list paste),
   `Ctrl+Shift+Up` / `Ctrl+Shift+Down` (jump between prompts), `Ctrl+Backspace` (delete word), `Ctrl+R` (reconnect),
   `Alt+Enter` (command history), `Alt+arrows` (pane focus), `Ctrl+L` (SFTP path bar); on macOS also `Cmd+C` / `Cmd+V`.
 - If another action already has the combination you are asked first: "Replace" leaves that one unbound, "Cancel"
@@ -288,6 +288,8 @@ The shared-password list that pops up against the cursor row when a password pro
 | Open the selected file or folder | `Double Click` | — |
 | Jump to the item whose name starts with what you type | `Type the name` | — |
 | Open the selected folder | `Enter` | — |
+| Copy selected files and folders | `Ctrl+C` | When a local or remote file list has focus |
+| Paste into the current folder | `Ctrl+V` | When a local or remote file list has focus |
 | Refresh the current directory | `F5` | While this pane has focus (not the input field) |
 | Rename the selected entry | `F2` | Only while the list has focus |
 | Confirm rename | `Enter` | While editing a file name inline |
@@ -305,6 +307,7 @@ The shared-password list that pops up against the cursor row when a password pro
 | Action | Keys | Applies when |
 | --- | --- | --- |
 | Save in Remote Editor | `Ctrl+S` | — |
+| Zoom all built-in editors | `Ctrl+Wheel` | Remote file editor |
 | Close the editor | `Esc` | Remote file editor |
 
 ### Task Manager

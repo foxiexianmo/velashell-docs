@@ -930,7 +930,9 @@ With the global option off, check `S` for file launches or enter `sudo -i` in **
 
 ### 2026-12-24 Remembering copy and move destinations
 
-Remote Copy To and Move To share a directory picker. Missing path components are created on confirmation. A name conflict or the same source and destination directory requires a new name. The local SonnetDB `remoteCopyDirectories` collection records confirmed folders by saved connection ID after all rename prompts have been accepted. Temporary connections use session memory. Browsing, dragging and cancellation leave the record intact. Unavailable locations fall back to the current browser directory or root. Preference storage failures do not block transfers. Folder history is excluded from connection exports and cloud sync.
+Remote Copy To and Move To share a directory picker. Missing path components are created on confirmation. Move To prompts for a new name on conflict. Copy To, same-pane drag and paste offer Overwrite, Create a copy or Cancel. Folder overwrites merge recursively and preserve destination-only items. Only Create a copy prompts for a name. The local SonnetDB `remoteCopyDirectories` collection records confirmed folders by saved connection ID after all conflict prompts have been accepted. Temporary connections use session memory. Browsing, dragging, pasting and cancellation leave the record intact. Unavailable locations fall back to the current browser directory or root. Preference storage failures do not block transfers. Folder history is excluded from connection exports and cloud sync.
+
+The built-in editor stores zoom locally in SonnetDB under `editorPreferences` / `zoom`. It defaults to 100% and ranges from 10% to 500% in steps of 10 percentage points. All editors scale text relative to the UI font size. Terminal text has its own font size.
 
 ### 2026-12-24 Terminal automatic reconnection
 
