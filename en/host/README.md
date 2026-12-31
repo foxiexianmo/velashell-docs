@@ -15,6 +15,18 @@ Architecture, design specs and research for the VelaShell main application.
 | [keyboard-shortcuts.md](keyboard-shortcuts.md) | Every keyboard shortcut and mouse gesture (generated from `ShortcutCatalog`, not hand-copied) |
 | [settings-audit.md](settings-audit.md) | Settings audit ledger and remediation log |
 
+## Local Release build in VS Code
+
+Press `Ctrl+Shift+B` in the VelaShell workspace to run the default `build-release` task. It keeps Release optimizations, source generators and Avalonia XAML compilation, but skips build-time Roslyn analyzers, Source Link generation and embedding untracked sources. A change to the Git revision alone no longer triggers a rebuild through Source Link. For analyzer diagnostics or full source mapping, select `build-release-checked` from Run Task. Use `build` for debugging.
+
+Both tasks use the MSBuild static graph to build host dependencies and the AI plugin in parallel. Libraries build once without a separate runtime-specific copy. NuGet still restores automatically. `MSBuildProjectExtensionsPath` keeps restore results in each project's `obj/Release/`, separate from Debug. The first run populates this cache.
+
+On Windows, both tasks use `%LOCALAPPDATA%/Microsoft/dotnet11/dotnet.exe` (.NET 11 SDK) with `Release`, `win-x64`, `--self-contained true` and `-p:SignAssembly=false`. The entry point is `src/VelaShell/bin/Release/net11.0/win-x64/VelaShell.exe`. `VelaDevAppDir` mirrors the AI plugin into the same application directory. Neither task creates an official Release or runs tests.
+
+## Optional X window screenshot encoder
+
+From the VelaShell repository root, run `dotnet build src/VelaShell/VelaShell.csproj -p:UseSimdSkiaPng=true` to export X window PNGs with SimdSkia.Imaging 0.1.12. Omit the property to use the original encoder without a SimdSkia dependency. This does not change clipboard images, terminal rendering or hardware acceleration. Do not replace the desktop backend as well: SimdSkia.Avalonia.Desktop 0.1.12 fails at startup on Avalonia 12.2.0 because it lacks `CreateStreamGeometryBuilder`.
+
 ## Feature design and research
 
 | Document | Contents |

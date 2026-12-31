@@ -12,21 +12,25 @@
 
 | 包                              | 出自哪个仓库                                                                              | 谁引用                   | 内容                                                                                         |
 | ------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------- |
-| **`VelaShell.PluginSdk.Build`** | 本仓库(2026-09-11 起;此前在 velashell-plugin-cli)                                         | **插件工程(只引这一个)** | MSBuild props/targets、锁定版本的 Avalonia、随包分发的打包器、清单校验、`PackVpx` 目标       |
+| **`VelaShell.PluginSdk.Build`** | 本仓库(2026-09-11 起;此前在 velashell-plugin-cli)                                         | **插件工程(只引这一个)** | MSBuild props/targets、共享运行时资产排除、随包分发的打包器、清单校验、`PackVpx` 目标       |
 | `VelaShell.PluginSdk`           | 本仓库                                                                                    | 由上者传递引入           | 契约程序集:入口接口、`IPluginContext` 与全部能力接口、DTO、清单模型、`.vpx` 容器、宿主注册表 |
 | `VelaShell.PluginSdk.Testing`   | 本仓库                                                                                    | 插件的**测试**工程       | `TestPluginContext` 与各能力的内存替身                                                       |
-| `VelaShell.Plugin.Cli`          | [velashell-plugin-cli](https://github.com/VelaShellLabs/velashell-plugin-cli)             | 开发者机器(dotnet tool)  | `vela-plugin`:开发内环、校验、打包、签名、体检                                               |
-| `VelaShell.Plugin.Templates`    | [velashell-plugin-templates](https://github.com/VelaShellLabs/velashell-plugin-templates) | 开发者机器               | `dotnet new velaplugin` / `velaplugin-ui` / `velaplugin-protocol` / `velaplugin-workspace` |
+| `VelaShell.Plugin.Cli`          | [velashell-plugin-cli](https://github.com/VelaShell/velashell-plugin-cli)             | 开发者机器(dotnet tool)  | `vela-plugin`:开发内环、校验、打包、签名、体检                                               |
+| `VelaShell.Plugin.Templates`    | [velashell-plugin-templates](https://github.com/VelaShell/velashell-plugin-templates) | 开发者机器               | `dotnet new velaplugin` / `velaplugin-ui` / `velaplugin-protocol` / `velaplugin-workspace` |
 
 插件工程要写的那一行 `PackageReference`(**含当前版本号**)在[开发指南](../templates/dev-guide.md)里 ——
 那个版本号属于 `VelaShell.PluginSdk.Build`,与本仓库的 SDK 版本各走各的线,
 所以不在这里重复一遍(重复一遍就是等着它过期)。
 
-**不要**再单独引用 `VelaShell.PluginSdk` 或 `Avalonia` —— 版本对不上会在构建期直接报
-`VELA1001`,而不是等用户装上后在运行期表现为控件类型转换失败。
+`.Build` 与 `VelaShell.PluginSdk` 都不依赖 Avalonia,也不导出 Avalonia 版本锁。契约程序集只依赖 BCL。
+插件若有 UI,必须按目标宿主的版本直接引用 Avalonia;没有 UI 或没有匹配的 `Avalonia*` 依赖时,
+不需要声明任何 Avalonia 属性。`VelaShell.PluginSdk` 是宿主与插件**唯一共享的契约类型来源**,
+往契约程序集里塞第三方依赖等于把那个依赖的版本强加给所有插件。
 
-契约程序集只依赖 BCL。这是一条纪律:它是宿主与插件**唯一共享的类型来源**,
-往里塞第三方依赖等于把那个依赖的版本强加给所有插件。
+宿主在 `VelaShell/src/Directory.Packages.props` 集中声明准确的 Avalonia 版本。插件工程把这些值映射到
+`VelaAvaloniaVersion`(以及实际使用 `Avalonia.AvaloniaEdit` 时的可选 `VelaAvaloniaEditVersion`),
+并显式写对应的 `PackageReference`。`.Build` 会核对解析后的实际包版本与这些属性;AXAML/compiler 的
+build/compile 资产来自插件的直接引用,运行时资产则不复制进 `.vpx`。详见[开发指南 §5.9](../templates/dev-guide.md)。
 
 ---
 
@@ -89,7 +93,7 @@ DTO 与不透明 id),所以同一份插件源码在 `inProcess` 与 `isolated` �
 | `RemoteExec` (`IRemoteExecApi`)     | `RunAsync`(整段结果)/ `StreamAsync`(按行回调)                                    | 独立通道,**不进用户终端**                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `RemoteTunnel` (`IRemoteTunnelApi`) | `OpenUnixSocketAsync` / `OpenTcpAsync`                                           | 到远端端点的**裸字节双工流**(Docker Engine API、tar 流这类二进制协议)。仅 `inProcess`                                                                                                                                                                                                                                                                                                                                                       |
 | `Network` (`INetworkApi`)           | `ConnectTcpAsync` → `HostTcpConnection`                                          | 按**宿主代理设置**(none / system / http / socks5)建立出站 TCP;插件拿到已连通的流,看不到代理地址与凭据。插件的裸 TCP 一律经它。仅 `inProcess`。SDK 2.2.0 |
-| `Terminal` (`ITerminalApi`)         | `GetOutputAsync` / `SearchOutputAsync` / `WriteAsync`                            | 读取/搜索会话输出;**回写输入需要用户授权**(管理页可撤销)                                                                                                                                                                                                                                                                                                                                                                                    |
+| `Terminal` (`ITerminalApi`)         | `GetOutputAsync` / `SearchOutputAsync` / `WriteAsync`;`SupportsCommandBlockActions` / `RegisterCommandBlockAction`(§3.3h) | 读取/搜索会话输出;**回写输入需要用户授权**(管理页可撤销)                                                                                                                                                                                                                                                                                                                                                                                    |
 
 ### 3.3a sudo 专用执行（SDK 2.1.0）
 
@@ -210,6 +214,21 @@ SDK 2.1.9 新增的下载 `ApprovalContext` 与 MCP 自动批准例外见 [§3.3
 配置与接入行为见 [协作接入 §2.3c](../plugins/协作接入.md#mcp-transfer-auto-approval)：两个开关默认关闭，自动批准包括调用方明确请求的覆盖，但不改变默认 `Overwrite=false`、路径校验、服务器范围、任务归属、取消或撤权。它也不启用当前不支持的断点恢复。
 
 `apiLevel`、方法与 RPC 请求的构造签名不变。宿主 src/tests 的 `Directory.Packages.props`、AI 插件的显式 SDK 引用及 `minSdkVersion` 已统一更新到正式 2.1.9；不使用临时包或跨仓库项目引用。新插件须声明包含这些新类型的最低 SDK 版本，不能假定旧 SDK 程序集能加载它们。
+
+<a id="command-block-actions"></a>
+
+### 3.3h 终端命令块动作（SDK 2.2.2）
+
+**契约已随 SDK 2.2.2 正式发布，VelaShell 宿主（进程内与隔离模式）与 AI 助手已接入。** 用到它的插件要声明 `minSdkVersion: 2.2.2`。只增不改，`apiLevel` 不变。
+
+插件往终端侧栏的 OSC 133 命令块右键菜单里登记一项；用户右键一条命令块、点了它，宿主把那一块的快照交给插件。第一个用户是 AI 助手的「交给 AI 分析」（[交互规格 §5.2.2](../host/交互与界面规格.md)）。插件激活着时这一项才在菜单里；管理员身份的本地终端上宿主不列任何插件动作（插件本来就读不到那种标签）。
+
+- `ITerminalApi.SupportsCommandBlockActions` 默认 `false`；不支持时 `RegisterCommandBlockAction` 抛 `NotSupportedException`。
+- `RegisterCommandBlockAction(CommandBlockActionDescriptor)` 返回 `IDisposable`，释放即撤下，插件停用时宿主一并撤下；同 id 再登记替换前一份（语言切换时改文字）。`Id` 必须以 `插件id.` 开头，否则抛 `ArgumentException`。`Title` 是菜单文字，`FailedTitle`（可选）在块已知失败时替换它。`ExecuteAsync(TerminalCommandBlock, CancellationToken)` 在后台线程调用，异常记入插件日志。
+- 菜单里排在宿主自己的「复制这条命令」「重跑」之后。宿主把它灰掉的情形：这条命令还在跑；命令里夹着屏幕上看不见的字（多半是输出里伪造的块）；切不出命令也没有输出。切不出命令但有输出时照样能点，`Command` 为 `null`。
+- `TerminalCommandBlock(SessionId, Command, Output, ExitCode)` 加 init 属性 `OmittedLines`、`HadHiddenText`、`WorkingDirectory`、`Host` 与只读的 `Failed`（退出码非 0；`null` 是未知，不算失败也不算成功）。快照在菜单弹出那一刻切好；插件只拿得到用户点过的那一块，不能自己枚举命令块。`Output` 只留块尾若干行（上限由宿主定，丢掉的行数在 `OmittedLines`），控制字符与 SGR 8 隐藏的字已经剔掉 —— 隐藏的字是往下游（比如模型）夹带指令的通道，剔过就置 `HadHiddenText`。`Host` 只作展示（`用户@主机[:端口]` 或 `local: shell 名`），不要拿它去连接。
+- 隔离进程：插件 → 宿主 `terminal/blockAction/register`（载荷 `CommandBlockActionRegistration(Id, Title, FailedTitle)`）与 `terminal/blockAction/unregister`（`CommandRef`），回调留在插件进程；用户点了之后宿主 → 插件通知 `terminal/blockAction/invoke`（`TerminalCommandBlockInvocation`，字段与快照一一对应，`From` / `ToBlock` 互转）；握手 `HandshakeResponse.SupportsCommandBlockActions`，见 [IPC §7.6](../plugins/05-ipc-protocol.md)。
+- 测试替身：`FakeTerminal.SupportsCommandBlockActions`（默认 `true`，`CommandBlockActionsSupported = false` 模拟旧宿主）、`BlockActions`、`ClickCommandBlockActionAsync(actionId, block)` 模拟一次点击。
 
 ### 3.4 界面与扩展点
 
@@ -375,7 +394,7 @@ if (ctx.Ui.SupportsNotifications)
 | 1.4       | `HostRegistry`(宿主自我登记,供 `vela-plugin` 定位安装与核对版本)                                                                                                                                                                                                                                                    | **不需要** —— 这是工具链面,插件代码不调用 |
 | **1.5**   | 协议连接表单三件套:`ProtocolFeatures.NoEndpoint`(收起端口栏)、`ProtocolSettingKind.DynamicChoice` + `IProtocolChoiceSource`(候选项在表单打开时现取)、`AllowsCustomValue` / `HostKind` / `HostChoices` / `HostAllowsCustomValue`(可编辑下拉;主机栏也能做成下拉)。由串口插件驱动 —— 端口是热插拔设备,波特率有非标值。 | 用到就要(`1.5.0`)                         |
 | **2.0**   | **代际变更(`apiLevel` 1 → 2)**,详见下方「2.0 迁移」。内容上带的是 `IHostThemeApi`(`ctx.Theme`,见 §3.5):主题身份、整套已解析配色、覆盖全部换肤情形的 `Changed`。在这之前插件只看得到 `IHostInfo.Theme` 那三个值,认不出具名主题与强调色,而且同明暗内部换肤时那个值根本不变。                                          | 不需要 —— 用 `apiLevel: 2` 表达即可       |
-| **2.0.1** | 会话能力的「打开已保存的会话」三件套:`ISessionsApi.ListSavedAsync` / `OpenAsync` / `CloseAsync`,配套 `SavedSessionInfo`、`SessionOpenOptions` 与 `PluginSessionOpenException`。在这之前插件只能操作用户**已经手动连上**的机器,任何无人值守的用法都塌了半边。(2.0.2 没有契约新增,只把 Avalonia 版本锁抬到 12.1.2。)                                                        | 用到就要(`2.0.1`)                         |
+| **2.0.1** | 会话能力的「打开已保存的会话」三件套:`ISessionsApi.ListSavedAsync` / `OpenAsync` / `CloseAsync`,配套 `SavedSessionInfo`、`SessionOpenOptions` 与 `PluginSessionOpenException`。在这之前插件只能操作用户**已经手动连上**的机器,任何无人值守的用法都塌了半边。(2.0.2 没有契约新增;按当时的集成模型把 Avalonia 版本锁抬到 12.1.2。当前 SDK 已不再导出 Avalonia pin。)                                                        | 用到就要(`2.0.1`)                         |
 | **2.0.3** | 标签页图标的第一版:`ProtocolDescriptor` / `WorkspaceDescriptor` 上各一组 `IconPathData` / `IconViewBoxSize` / `IconIsFilled`。⚠️ **这一版的三对字段已被 2.0.4 版的 `Icon` 取代,不要再用** —— 当时面板那条路还漏着,而同一个概念在两处各写三个平行属性本身就是设计错误。发布次日即改,零插件受影响。 | ❌ 已废弃,直接用 2.0.4 版                   |
 | **2.0.4**   | 标签页图标收成一个入口 `PluginIcon`(见 §3.6),三处共用:`ProtocolDescriptor.Icon`、`WorkspaceDescriptor.Icon`,以及**新增的** `PanelOptions.Icon` —— 面板标签走的不是描述符那条路,2.0.3 漏了它。带 `PluginIcon.Stroked` / `PluginIcon.Filled` 两个便捷构造。 | 用到就要(`2.0.4`)                           |
 | **2.0.6** | `IProtocolStreamUpload`:`IProtocolFileSystem` 可**选择**兼实现的接口 —— 把一条顺序读的流写成远端文件(覆盖)。宿主据此把文件在两个远程会话之间经内存中转,而不必先落一份临时文件(「远程 + 远程」双栏文件标签)。流归调用方;可能不可 Seek,长度单独给出;不续传。不实现完全合法:宿主就把这个协议当作不支持从流上传。只增不改,`apiLevel` 不变。 | 用到就要(`2.0.6`) |
@@ -387,6 +406,7 @@ if (ctx.Ui.SupportsNotifications)
 | **2.1.5** | 工作台变体图标与连接框自定义分页：`WorkspaceVariant.Icon`（类型选择卡片图标，`null` 回落描述符 `Icon`）、`WorkspaceDescriptor.Pages`、`ProtocolSettingPage(Key, Label)`、`ProtocolSettingField.Page`（优先于 `IsAdvanced`；键不在 `Pages` 里按 `null`；与 `VisibleWhen` 为「与」）。语义见[开发指南 §5.14.1](../templates/dev-guide.md)。只增不改，`apiLevel` 不变。 | 用到就要（`2.1.5`） |
 | **2.1.7** | `ProtocolSettingGroup(Key, Label)` 与可选 `ProtocolSettingField.SelectionGroup`：同页 Boolean 字段的分组复选树；只影响呈现，不改变设置键值。空白键及非 Boolean 字段回落原编辑器。详见[开发指南 §5.14.1](../templates/dev-guide.md)。已正式发布，`apiLevel` 不变；2.1.6 包不包含此契约。 | 用到就要（`2.1.7`）；宿主、插件包引用已升级，RDP 清单的 `minSdkVersion` 已同步为 2.1.7。 |
 | **2.2.0** | 出站网络能力 `INetworkApi`(`ctx.Network`):`ConnectTcpAsync` 按宿主代理设置替插件建立 TCP,返回 `HostTcpConnection`(`Stream` / `ViaProxy` / 直连时的 `RemoteEndPoint`);选项 `TcpConnectOptions`(建立超时、`NoDelay`、keep-alive);代理不成立或握手失败抛 `NetworkProxyException`(`IOException`);测试替身 `FakeNetwork`。仅 `inProcess`。见[开发指南 §5.15](../templates/dev-guide.md)。只增不改,`apiLevel` 不变。 | 用到就要(`2.2.0`);RDP、Telnet 插件已声明 |
+| **2.2.2** | 终端命令块动作:`ITerminalApi.SupportsCommandBlockActions` / `RegisterCommandBlockAction`、`CommandBlockActionDescriptor`(含 `FailedTitle`)、`TerminalCommandBlock`;RPC `terminal/blockAction/register` / `unregister` / `invoke`、`CommandBlockActionRegistration` / `TerminalCommandBlockInvocation`、握手 `SupportsCommandBlockActions`;测试替身 `FakeTerminal.ClickCommandBlockActionAsync`(§3.3h)。已正式发布,宿主与 AI 助手已接入。只增不改,`apiLevel` 不变。 | 用到就要(`2.2.2`);AI 清单已声明 |
 
 ### 2.0 迁移
 
@@ -448,8 +468,9 @@ public async Task Activate_RegistersCommand()
 1. **每插件一个可收集 ALC**,插件自带依赖按其 `deps.json` 在插件目录内解析 ——
    你可以引任意 NuGet 包,与宿主的版本互不干扰。
 2. **两类程序集强制共享**:`VelaShell.PluginSdk` 与 `Avalonia*` 一律回落到装载方那一份。
-   所以插件的 Avalonia 版本必须与宿主一致(SDK 包已锁定),而且名字以 `Avalonia` 开头的
-   第三方包用不了(会被当成共享程序集去宿主里找,找不到)。
+   所以插件的 Avalonia 版本必须与目标宿主一致;SDK 包不再替插件锁定该版本。需要 UI 的插件要按
+   [开发指南 §5.9](../templates/dev-guide.md)直接引用目标宿主的版本,而名字以 `Avalonia` 开头、
+   但宿主并未提供的第三方包会被当成共享程序集去宿主里找,因此不能使用。
 3. **开发期插件从影子副本装载**(`~/.velashell/dev-shadow/<id>/gen-N`),因此宿主运行时
    不锁你的 `bin`,可以边跑边重编,改完在管理页点"重新加载"即可。
    **已安装的进程内插件同样从影子副本装载**(`~/.velashell/plugin-shadow/<id>/gen-N`):插件漏了引用、

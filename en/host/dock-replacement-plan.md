@@ -1,8 +1,6 @@
 # Dock.Avalonia Replacement Plan (VelaDock)
 
-> ✅ **Completed and merged** (2026-07, PR #3 `replacedock`). VelaDock now carries all docking/splitting
-> functionality on the main branch. All `Dock.Avalonia` packages and license entries have been removed. The following is the original replacement plan, retained as an implementation record and design reference.
-> The resulting architecture is documented in `docs/architecture.md` "Docking (VelaDock)" and `plan.md` §5.
+> This document records the July 2026 introduction of VelaDock. Since 2026-12-24, VelaDock manages central document tabs and splits while Dock.Avalonia manages docked, floating and auto-hidden tools. See the [UI specification](interaction-and-ui-specs.md) and [host architecture](architecture.md) for current behavior and persistence.
 
 > Branch: `replacedock`. Goal: replace `Dock.Avalonia` with a lightweight Dock implementation that has no third-party dependencies
 > (`Dock.Avalonia.Themes.Fluent` / `Dock.Model.ReactiveUI` 12.0.0.2),

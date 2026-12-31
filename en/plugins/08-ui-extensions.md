@@ -44,7 +44,7 @@ Data: `ListView` (virtualization, incremental-data protocol) `TreeView` `Progres
       `Sparkline` (lightweight line chart for S6 dashboards)
 Special: `ImageSurfaceHost` (embeds an L3 image surface) `Separator` `HyperlinkButton`
 
-Styling: arbitrary styling is not exposed. Only **semantic tokens** are available (`accent`, `danger`, `muted`, spacing enums, and font-size tiers), ensuring that every plugin looks consistent with the host across five languages, light/dark themes, and DPI scaling. This is an explicit tradeoff: give up free customization in exchange for never breaking the visual system.
+Styling: arbitrary styling is not exposed. Only **semantic tokens** are available (`accent`, `danger`, `muted`, spacing enums, and the UI font size), ensuring that every plugin looks consistent with the host across five languages, light/dark themes, and DPI scaling. This is an explicit tradeoff: give up free customization in exchange for never breaking the visual system.
 
 ### 2.3 Protocol Details
 
@@ -94,6 +94,7 @@ See 07 §4: a plugin-specific read-only pseudo-terminal document page reusing th
 ## 4. Themes and i18n
 
 - Themes: the host resolves semantic tokens against the current theme. The `themeChanged` event is pushed, and the VelaUI tree does not need to be rebuilt because tokens are dereferenced on the host side.
+- Inherit the UI font size or bind dynamically to `VelaUiFontSize` for panel titles, descriptions and input fields. Legacy numbered font keys and `VelaFontSizeDesc` resolve to the same value. When the user previews or cancels a size change, the host sends isolated plugins an updated theme snapshot so window titles, subtitles and content update together. See the [UI specifications](../host/interaction-and-ui-specs.md).
 - i18n: static contribution points use NLS (03 §6). VelaUI dynamic text is supplied by the plugin. The SDK provides `ctx.I18n.Locale` and change events. Official templates include a five-language resource structure to guide plugins in following the host language.
 
 ## 5. Development Plan (This Work Item)

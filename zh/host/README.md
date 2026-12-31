@@ -14,6 +14,18 @@ VelaShell 主程序自身的架构、设计规格与调研记录。English: [`..
 | [快捷键参考.md](快捷键参考.md) | 全部键盘快捷键与鼠标手势(与 `ShortcutCatalog` 同源,非手抄) |
 | [settings-audit.md](settings-audit.md) | 设置项审计台账与整改记录 |
 
+## VS Code 本机 Release 编译
+
+在 VelaShell 工作区按 `Ctrl+Shift+B` 运行默认任务 `build-release`。它保留 Release 优化、源码生成器和 Avalonia XAML 编译，跳过构建时的 Roslyn 分析器、Source Link 生成和未跟踪源码嵌入。这样只变更 Git 提交号时，Source Link 不会触发所有项目重编。需要分析器诊断或完整的源码映射时，从「运行任务」选择 `build-release-checked`。调试启动仍用 `build`。
+
+两个任务都用 MSBuild 静态图并行构建宿主依赖和 AI 插件。类库不按运行时标识符重复编译。NuGet 仍自动还原，`MSBuildProjectExtensionsPath` 将还原结果放在各项目的 `obj/Release/`，与 Debug 隔开。第一次运行会生成这份缓存。
+
+在 Windows 上，两者均调用 `%LOCALAPPDATA%/Microsoft/dotnet11/dotnet.exe`（.NET 11 SDK），使用 `Release`、`win-x64`、`--self-contained true` 和 `-p:SignAssembly=false`。入口为 `src/VelaShell/bin/Release/net11.0/win-x64/VelaShell.exe`，`VelaDevAppDir` 将 AI 插件镜像到同一应用目录。两个任务都不创建正式 Release，也不运行测试。
+
+## 可选的 X 窗口截图编码器
+
+在 VelaShell 仓库根目录运行 `dotnet build src/VelaShell/VelaShell.csproj -p:UseSimdSkiaPng=true` 可用 SimdSkia.Imaging 0.1.12 导出 X 窗口的 PNG。省略该属性即使用原编码器，不引入 SimdSkia 依赖。开关不影响剪贴板、终端绘制或硬件加速。不要把桌面后端一起替换：SimdSkia.Avalonia.Desktop 0.1.12 在 Avalonia 12.2.0 上启动时缺少 `CreateStreamGeometryBuilder` 实现。
+
 ## 功能设计与调研
 
 | 文档 | 内容 |

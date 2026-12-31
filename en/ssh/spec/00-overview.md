@@ -196,21 +196,27 @@ The name constants for `aes256-cbc` / `aes128-cbc` are kept and marked as not im
 
 ### 6.5 Compression
 
-| Algorithm | Default |
-| --- | :-: |
-| `none` | ✅ |
-| `zlib@openssh.com` (compression starts only after authentication) | Optional, off by default |
-| `zlib` (RFC 4253, compression starts during the handshake) | ❌ Not implemented |
+The end target's terminal SSH profile selects the following KEXINIT preferences. Each direction negotiates independently, falling back to `none` if both peers offer it. A direction with no common algorithm fails negotiation.
 
-〔Decision〕**Only `zlib@openssh.com` is implemented; plain `zlib` is not.** Plain `zlib` compresses from the first NEWKEYS,
-so authentication packets (passwords, public-key signatures) are in the compressed stream too —— ciphertext length leaks the
-compressibility of the plaintext, and an unauthenticated party can mount a CRIME-style compression side channel.
-OpenSSH servers have long compressed only after authentication, so leaving out plain `zlib` does not hurt real-world interop.
-Even if a caller adds `zlib` to the list by hand, the pre-connect list check rejects it (§6.6) rather than it being silently treated as no compression (see 01 §6).
+| Profile mode | Client → server | Server → client |
+| --- | --- | --- |
+| `Off` (default) | `none` | `none` |
+| `UploadOnly` | `zlib@openssh.com`, `none` | `none` |
+| `Bidirectional` | `zlib@openssh.com`, `none` | `zlib@openssh.com`, `none` |
 
-〔Decision〕**Compression is off by default**, consistent with OpenSSH.
-Rationale: on modern links compression is usually not worth it (trading CPU for bandwidth), and the combination of compression + encryption carries
-the historical lesson of CRIME-style side channels. Those who need it (weak networks, high latency) turn it on explicitly with `WithCompression()`.
+Until `SSH_MSG_USERAUTH_SUCCESS`, both directions carry uncompressed payloads. On rekey, reuse the policy and authentication state, starting a fresh stream for each direction that negotiates delayed compression under the new keys. Plain `zlib` is excluded.
+
+Each direction has a single compression stream, and every channel on the connection shares it. The risk of compression therefore does not lie in any single channel. It lies in **whether data on one channel can influence the length of packets on another**. Published research has shown this in practice: after authentication, an attacker injects partially chosen data through a port forward, observes ciphertext lengths, and recovers a password sent in a session channel on the same connection (Bäumer and Brinkmann, “Crossing the Streams: SSH Plaintext Recovery via a Common Compression Context in Multiplexed Channels”, ACM CCS 2026, arXiv:2609.07709). Delayed compression protects only the authentication phase and does not stop this attack: the injection point is a forwarded port, so the attacker never has to authenticate.
+
+〔Decision〕**The upload encoder uses Huffman-only coding and ends every packet with a sync flush.** The output never refers back to earlier bytes, and each packet's coded blocks contain only that packet's own symbols. Apart from the 2-byte zlib header on the first compressed packet, a packet's compressed length therefore depends only on its own plaintext. It does not depend on any earlier packet or on which channel that packet belonged to. This property is what allows `UploadOnly` to be enabled without confirmation. It is a requirement, not an implementation detail. Switching to a strategy with dictionary matches, or covering several packets with one flush, breaks it.
+
+A residual leak remains within a single packet. Huffman tables are built per block, so the compressed length varies with the byte distribution of the whole packet. When a secret and attacker-controlled data land in the same packet (for example, one forwarded HTTP request that carries both a cookie and an attacker-chosen path), the length still carries information. What disappears is the "correct guess compresses shorter" signal that dictionary matches produce. Ciphertext lengths are always observable. Use `Off` when the connection may carry data from an untrusted injector and also carries secrets.
+
+〔Acceptance boundary〕The upload compressor must have a regression test: compress the same packet after many different histories (different lengths and character sets, including substrings of that packet). The output length must be identical every time. Only the first compressed packet may be 2 bytes longer, for the zlib header. The same test must fail when the encoder is switched to the standard strategy with dictionary matches, which shows that it can tell the two apart. Measured on 2026-12-01 with .NET 11 `ZLibEncoder` (level 6): with Huffman-only coding, a packet of about 3 KB compressed to the same length after each of 2000 histories. With the default strategy, its length took 14 different values.
+
+The server encodes the download direction. The algorithm name does not identify the server's encoding strategy. An administrator may explicitly select `Bidirectional` only after confirming equivalent mitigation on that server. Neither an imported `Compression yes` nor an old saved compression flag grants that trust.
+
+The original `SshAlgorithmSet.WithCompression()` overload requests `UploadOnly`. The explicit overload `SshAlgorithmSet.WithCompression(bool allowServerCompression)` requests the same mode with `false`. Pass `true` for `Bidirectional` after confirming the server’s encoder. Independent SFTP profiles and intermediate jump hosts use `Off`. Standard SSH negotiates compression per transport direction, so every channel on a terminal connection, including forwarded SOCKS traffic and SFTP, shares the result.
 
 ### 6.6 The legacy switch and list validation
 
@@ -225,7 +231,7 @@ without dialing. The rule and its rationale are in 03 §2.2.
 
 〔Decision〕**The algorithm catalog is public** (`SshAlgorithmCatalog`): for each category (`SshAlgorithmCategory`), which names are implemented (`Implemented`,
 in preference order: the default list first, legacy algorithms after) and which common names are not (`KnownUnimplemented`, e.g. CBC, `umac-*`, `ssh-dss`).
-Consumers that let users write their own lists use it to say on the spot "not implemented" versus "not recognized". It shares one source of truth with the validation above and with the factory tables, checked name by name in the tests.
+Consumers that let users write their own lists use it to say on the spot "not implemented" versus "not recognized". See §6.5 for the compression modes each direction can offer.
 〔History〕Without this catalog the host inferred what was implemented from `Default.WithLegacyInterop()` and maintained its own hand-written "known but unimplemented" list.
 
 〔Decision〕**A list of FIPS-approved algorithms only**: `SshAlgorithmSet.FipsApprovedOnly`. Compared with the RHEL 10.2 FIPS crypto policy for OpenSSH (the lists crypto-policies gives OpenSSH),
